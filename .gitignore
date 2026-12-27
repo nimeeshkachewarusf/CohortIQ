@@ -1,0 +1,10 @@
+.cohortiq-key
+__pycache__
+model/
+*.csv
+
+.venv/
+.env*
+*.zip
+coherent-clinical-data-csv/
+*.duckdb*

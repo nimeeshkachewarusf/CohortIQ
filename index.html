@@ -1,0 +1,129 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CohortIQ · Research workspace</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#173536;font:15px/1.5 system-ui}main,nav{width:min(1120px,92%);margin:auto}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{height:76px;border-bottom:1px solid #ccd9d5}strong{font-size:22px;letter-spacing:-1px}strong i{color:#008477}small,label{font-size:13px;font-weight:600;color:#486564}h1{font:normal clamp(32px,4vw,48px) Georgia;letter-spacing:-1.5px;margin:32px 0 18px}h2{font-size:18px;margin:0 0 16px}article,details{background:white;padding:26px;border:1px solid #dce4e0;border-radius:16px;min-width:0}section{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;margin:18px 0}input,select,button{font:inherit;border:1px solid #cedbd7;background:white;border-radius:8px;padding:11px;color:inherit;min-width:0}input:not([type=checkbox]),select{width:100%}label{display:block;margin:14px 0 6px}button,summary{cursor:pointer;font-weight:600}button:hover{background:#e5f6ef}.primary{background:#086f62;color:white;border:0;width:100%;margin-top:16px}.primary:hover{background:#12534c}#results button{display:block;text-align:left;width:100%;font-size:14px;margin-top:5px}#output{background:#103d3b;color:#fff}#total{font:clamp(32px,5vw,58px) Georgia;color:#bcf6cb}#output p{color:#b9d6cd;font-size:14px}.track{height:9px;background:#315956;margin:8px 0 18px;border-radius:6px;overflow:hidden}.bar{height:100%;background:#a7efc5;border-radius:6px}details{margin-bottom:32px}#quality{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}#quality div{white-space:pre-line;font-size:14px}#reset{font-size:13px}#search{padding:15px}#op{width:90px}#age{width:84px}@media(max-width:740px){section{grid-template-columns:1fr}article{padding:18px}.row{flex-wrap:wrap}nav small{font-size:11px}}
+
+.row{flex-wrap:wrap}#lookup,#filters .row{flex-wrap:nowrap}#lookup input,#value{flex:1}
+#chips{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+#chips button{background:#e0f3ed;border:0;color:#12584d;font-size:13px;padding:6px 10px;overflow-wrap:anywhere}
+#preview{line-height:1.65;color:#f5fff7;margin:8px 0 24px;overflow-wrap:anywhere}
+#status.blocked{border-left:3px solid #ffd293;padding:12px;background:#254c47;color:#fff4da}
+#output small{color:#a4dac9;letter-spacing:1.5px}
+#results button{overflow-wrap:anywhere}
+#clear{color:#086f62;border:0;padding:6px;font-size:13px}
+#scope{width:auto;font-size:14px;padding:8px}
+#mode{display:block;margin:6px 0}
+:disabled{opacity:.55;cursor:default}
+h1{margin:20px 0}
+</style>
+<nav><strong>Cohort<i>IQ</i></strong><small>● &nbsp; Synthetic data &nbsp; / &nbsp; Aggregate access</small></nav>
+<main><div class="row"><h1>Research workspace</h1><button id="new">＋ Start new query</button></div>
+<div class="row" style="margin-bottom:10px"><select id="scope" aria-label="Search behavior"><option value="fresh">Search independently</option><option value="add">Build on current cohort</option></select><small id="hint"></small></div>
+<form id="lookup" class="row"><input aria-label="Search clinical concepts" id="search" placeholder="Search for a diagnosis, medication or lab code…" required><button>Search</button></form>
+<small id="mode"></small><div id="results"></div>
+<section><article><div class="row"><b>Cohort criteria</b><button id="reset">Metformin preset</button></div>
+<div class="row"><small id="active"></small><button id="clear">Clear all filters</button></div><div id="chips"></div>
+<form id="filters"><label for="diagnosis">Diagnosis · any date</label><select id="diagnosis"></select>
+<label for="drug">Medication</label><select id="drug"></select>
+<div class="row"><label for="age">Minimum age at first prescription</label><input id="age" type="number" min="0" max="120"></div>
+<label for="lab">Lab measurement</label><select id="lab"></select>
+<label for="value">Threshold in selected unit</label><div class="row"><select aria-label="Comparison" id="op"><option>&gt;</option><option>&gt;=</option><option>&lt;</option><option>&lt;=</option></select><input id="value" type="number" step="any" required></div>
+<label><input type="checkbox" id="after"> Only tests on later days than the first prescription</label>
+<button class="primary">Run cohort query &nbsp; →</button></form></article>
+<article id="output" aria-live="polite"><small>QUERY PREVIEW</small><div id="preview"></div><h2>Eligible patients</h2><div id="total">—</div><p id="status"></p><div id="bars"></div><p>Privacy rule · Counts below 10 are withheld.</p></article></section>
+<details><summary>Data quality & processing</summary><div id="quality"></div><p>Unit changes are included in accepted rows. Unsupported measurements are excluded from analysis.</p></details></main>
+<script>
+const el=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
+let version=0,lookupVersion=0
+function clearResult(msg='Run again to update the results.'){version++;el('status').className='';el('total').textContent='—';el('status').textContent=msg;el('bars').replaceChildren()}
+
+function dismiss(){lookupVersion++;el('results').replaceChildren()}
+function empty(){
+ for(const k of ['diagnosis','drug','lab','value'])el(k).value=''
+ el('age').value=0;el('after').checked=false;el('op').value='>'
+}
+function update(event){
+ const drug=el('drug').value,lab=el('lab').value,dx=el('diagnosis').value
+ if(event?.target===el('lab')||!lab)el('value').value=''
+ el('age').disabled=!drug
+ if(!drug)el('age').value=0
+ el('after').disabled=!drug||!lab
+ if(!drug||!lab)el('after').checked=false
+ el('op').disabled=el('value').disabled=!lab
+ let age=Number(el('age').value),after=el('after').checked
+ const label=k=>el(k).selectedOptions[0]?.text.split(' · ')[0]
+ const units=el('lab').selectedOptions[0]?.text.split(' · ')[1]||''
+ const chips=el('chips');chips.replaceChildren()
+ function chip(k,text){
+  let b=document.createElement('button');b.textContent=text+'  ×';b.setAttribute('aria-label','Remove '+text)
+  b.onclick=()=>{if(k==='after')el(k).checked=false;else el(k).value=k==='age'?0:'';update()}
+  chips.append(b)
+ }
+ let sentence='Count all patients'
+ if(dx){sentence+=' diagnosed with '+label('diagnosis');chip('diagnosis',label('diagnosis'))}
+ if(drug){sentence+=' who received a prescription for '+drug;chip('drug',drug)}
+ if(age){sentence+=' and were at least '+age+' years old at their first prescription';chip('age','Age ≥ '+age)}
+ if(lab){
+  const test=label('lab')+' '+el('op').value+' '+(el('value').value||'[enter threshold]')+' '+units
+  sentence+=(drug?' and had':' who had')+' at least one result of '+test
+  chip('lab',test)
+ }
+ if(after){sentence+=' on a later day than the first prescription';chip('after','Later days only')}
+ el('active').textContent='Active filters ('+chips.childElementCount+')'
+ el('preview').textContent=sentence+'.'
+ clearResult(lab&&!el('value').value?'Enter a lab threshold to run this query.':'Run the query to see the eligible population.')
+}
+el('filters').oninput=update
+el('clear').onclick=()=>{empty();update()}
+el('new').onclick=()=>{el('clear').click();el('search').value='';el('scope').value='fresh';scopeChanged();el('search').focus()}
+function scopeChanged(){
+ dismiss()
+ el('hint').textContent=el('scope').value==='fresh'?'Selecting a result replaces all filters.':'Selecting a result keeps filters from other categories.'
+}
+el('scope').onchange=scopeChanged
+el('search').oninput=dismiss
+scopeChanged()
+async function run(){
+clearResult('Calculating…');const id=version
+const f=Object.fromEntries(['diagnosis','drug','lab','op','age','value'].map(k=>[k,el(k).value]));f.after=el('after').checked;f.age=Number(f.age);f.value=Number(f.value)
+try{let r=await fetch('/count',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(f)}),data=await r.json()
+if(id!==version)return;if(r.status===403){
+ clearResult('Fewer than 10 patients match all active filters. To protect privacy, the count and breakdown are hidden. Remove a filter or start a new query to study a broader group.')
+ el('total').textContent='Withheld';el('status').className='blocked';return
+}
+if(!r.ok)return clearResult(data.detail)
+el('total').textContent=fmt(data.at(-1));el('status').textContent='Distinct patients at each step'
+let names=['All patients',f.diagnosis&&'Diagnosis',f.drug&&'Medication',f.age&&'Age at first prescription',f.lab&&(f.after?'Later qualifying lab':'Qualifying lab')].filter(Boolean)
+data.forEach((n,i)=>{el('bars').insertAdjacentHTML('beforeend','<div class="row">'+names[i]+'<b>'+fmt(n)+'</b></div><div class="track"><div class="bar" style="width:'+100*n/data[0]+'%"></div></div>')})
+}catch{if(id===version)clearResult('Unable to load results.')}}
+function preset(){dismiss();el('search').value='';for(let [k,v] of Object.entries({drug:'metformin',lab:'4548-4',diagnosis:'44054006',op:'>',value:5.7,age:18}))el(k).value=v;el('after').checked=true;update();if(['drug','lab','diagnosis'].some(k=>!el(k).value))return clearResult('Preset unavailable on this dataset.');run()}
+el('filters').onsubmit=e=>{e.preventDefault();run()};el('reset').onclick=preset
+
+el('lookup').onsubmit=async e=>{
+ e.preventDefault();dismiss()
+ const id=lookupVersion,results=el('results')
+ results.textContent='Searching…'
+ try{
+ const response=await fetch('/search?q='+encodeURIComponent(el('search').value))
+ if(!response.ok)throw Error()
+ const hits=await response.json()
+ if(id!==lookupVersion)return
+ results.textContent=hits.length?'Choose a clinical concept':'No matching concepts'
+ for(const [k,v,label,code] of hits){
+  const b=document.createElement('button')
+  b.textContent=k+' · '+label+' · '+code
+  b.onclick=()=>{
+   if(el('scope').value==='fresh')empty()
+   el(k).value=v
+   dismiss();update({target:el(k)})
+   if(k==='lab')el('value').focus()
+   else el('filters').querySelector('.primary').focus()
+  }
+  results.append(b)
+ }
+ }catch{if(id===lookupVersion)results.textContent='Search unavailable. Try again.'}
+}
+fetch('/info').then(r=>r.json()).then(d=>{el('mode').textContent=d.semantic?'Local MiniLM + keyword search':'Keyword and alias search'
+for(let k of ['drug','lab','diagnosis'])el(k).add(new Option('Any',''))
+for(let [k,v,label,code] of d.catalog)el(k).add(new Option(label+' · '+code,v))
+for(let [t,s] of Object.entries(d.stats)){let box=document.createElement('div');box.textContent='\n'+t.toUpperCase()+'\n'+Object.entries(s).map(([k,v])=>k+'  '+fmt(v)).join('\n');el('quality').append(box)}preset()})
+</script></html>
