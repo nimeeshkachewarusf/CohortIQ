@@ -177,7 +177,9 @@ async function run() {
     show(data);
     data = data.counts;
     el("total").textContent = fmt(data.at(-1));
-    el("status").textContent = "Distinct patients at each step";
+    el("status").textContent = data.includes(null)
+      ? "The final count is available. Some intermediate counts are hidden to protect small groups."
+      : "Distinct patients at each step";
     let names = [
       "All patients",
       f.diagnosis && "Diagnosis",
@@ -191,6 +193,10 @@ async function run() {
             : "Qualifying lab"),
     ].filter(Boolean);
     data.forEach((n, i) => {
+      if (n === null) {
+        el("bars").insertAdjacentHTML("beforeend", '<div class="row">' + names[i] + '<b>Withheld</b></div>');
+        return;
+      }
       el("bars").insertAdjacentHTML(
         "beforeend",
         '<div class="row">' +

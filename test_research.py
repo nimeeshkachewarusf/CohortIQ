@@ -47,6 +47,22 @@ class ResearchTests(unittest.TestCase):
         with self.assertRaises(HTTPException):
             interpret("patients had HbA1c above 6% within 90 days", catalog)
 
+    def test_partial_funnel_preserves_release_history(self):
+        population = set(range(100))
+        intermediate = set(range(45))
+        final = set(range(40))
+        guard = Guard()
+        steps = [population, set(range(70)), intermediate, final]
+        for _ in range(2):
+            self.assertEqual(guard.release(steps), [100, 70, None, 40])
+        with self.assertRaises(HTTPException):
+            guard.release([population, intermediate])
+        reverse = Guard()
+        reverse.release([population, intermediate])
+        with self.assertRaises(HTTPException):
+            reverse.release(steps)
+        self.assertEqual(reverse.released, 1)
+
     def test_overlap_and_complement(self):
         all_ids = set(range(50))
         g = Guard()

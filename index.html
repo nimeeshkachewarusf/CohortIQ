@@ -293,14 +293,14 @@
           <h2>How disclosure checks work</h2>
           <h3>Minimum group size</h3>
           <p>
-            The backend withholds the entire funnel if any step has fewer than
-            10 patients.
+            The final count must be at least 10. If the answer is safe but a
+            breakdown would expose a small group, only that step is hidden.
           </p>
           <h3>Overlap protection</h3>
           <p>
             Each result is checked against previously released groups and their
-            complements. A new split that isolates fewer than 10 people blocks
-            the result, even when the final count is larger.
+            complements. The final count is checked first. Each step must leave every
+            nonempty subgroup with at least 10 people.
           </p>
           <h3>Patient identity</h3>
           <p>

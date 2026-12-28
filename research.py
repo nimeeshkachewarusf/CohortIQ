@@ -91,21 +91,29 @@ class Guard:
     def release(self, steps):
         with self.lock:
             cells = self.cells or [steps[0]]
-            for group in steps:
-                cells = [
+            # Prioritize the answer. Optional breakdowns may be more revealing.
+            counts = [None] * len(steps)
+            final = len(steps) - 1
+            for index in [final, *range(final)]:
+                group = steps[index]
+                candidate = [
                     part
                     for cell in cells
                     for part in (cell & group, cell - group)
                     if part
                 ]
-                if len(group) < 10 or any(len(c) < 10 for c in cells):
+                if len(group) < 10 or any(len(c) < 10 for c in candidate):
+                    if index != final:
+                        continue
                     self.blocked += 1
                     raise HTTPException(
                         403, "Withheld by cohort or overlap safeguards."
                     )
+                cells = candidate
+                counts[index] = len(group)
             self.cells = cells
             self.released += 1
-            return list(map(len, steps))
+            return counts
 
 
 def receipt(f, counts, fingerprint):
@@ -119,7 +127,7 @@ def receipt(f, counts, fingerprint):
         if f.drug
         else ("qualifying lab date" if f.age else None),
         frequency="distinct calendar days",
-        policy="session partition v1",
+        policy="session partition v2 (final first)",
         dates="patient-shifted",
     )
     body["id"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
