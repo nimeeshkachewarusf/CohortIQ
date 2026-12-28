@@ -163,10 +163,8 @@ def parse(question, catalog, model, previous=None, search=None):
     ) or take(r"\baged?\s*(?:at least|>=|≥)\s*(\d+)\b")
     adult = take(r"\badults?\b")
     if age or adult:
-        if not f.get("drug"):
-            fail(
-                "Age is measured at first prescription. Which medication should anchor it?"
-            )
+        if not (f.get("drug") or f.get("lab")):
+            fail("Which lab or medication should determine when to check age?")
         f["age"] = int(age[1]) if age else 18
     freq = take(
         r"\b(?:on )?(?:at least )?(\d+) (?:distinct |different |separate )?(?:days? with qualifying results|occasions|visits|readings|tests|measurements|different days)\b|\bon (?:at least )?(\d+) (?:different |distinct |separate )?days?\b|\b(twice)\b"

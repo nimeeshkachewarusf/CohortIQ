@@ -27,7 +27,7 @@ class Filters(BaseModel):
 def cohorts(db, f):
     timed = f.after or f.before
     if (
-        (f.age and not f.drug)
+        (f.age and not (f.drug or f.lab))
         or (timed and not (f.lab and f.drug))
         or (f.after and f.before)
         or (f.window and not timed)
@@ -46,7 +46,7 @@ def cohorts(db, f):
     anchor = "(select pid,min(dt) as first_rx from rx where drug=? group by pid)"
     if f.drug:
         narrow("select pid from " + anchor, [f.drug])
-    if f.age:
+    if f.age and f.drug:
         narrow(
             f"""select pid from {anchor} join patients using(pid)
         where first_rx-displacement >= (birth-displacement)+?*interval '1 year'""",
@@ -60,6 +60,13 @@ def cohorts(db, f):
             args.append(f.drug)
         condition = f"code=? and reading {f.op} ?"
         args.extend([f.lab, f.value])
+        if f.age and not f.drug:
+            # Apply age before grouping so childhood readings never satisfy frequency.
+            source += " join patients using(pid)"
+            condition += (
+                " and dt-displacement >= (birth-displacement)+?*interval '1 year'"
+            )
+            args.append(f.age)
         if timed:
             condition += " and dt>first_rx" if f.after else " and dt<first_rx"
             if f.window:
@@ -108,7 +115,9 @@ def receipt(f, counts, fingerprint):
         filters=f.model_dump(),
         counts=counts,
         minimum=10,
-        anchor="first prescription",
+        anchor="first prescription"
+        if f.drug
+        else ("qualifying lab date" if f.age else None),
         frequency="distinct calendar days",
         policy="session partition v1",
         dates="patient-shifted",

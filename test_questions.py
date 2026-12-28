@@ -13,6 +13,12 @@ catalog = [
 
 
 class Questions(unittest.TestCase):
+    def test_age_at_lab(self):
+        self.assertEqual(
+            interpret("How many adults with diabetes had HbA1c above 1%?", catalog),
+            Filters(diagnosis="44054006", age=18, lab="4548-4", value=1),
+        )
+
     def test_full_question(self):
         q = "How many patients aged 18 or over when they started metformin, with type 2 diabetes, had at least one HbA1c above 5.7% after their first metformin date?"
         self.assertEqual(

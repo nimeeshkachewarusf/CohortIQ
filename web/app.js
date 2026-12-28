@@ -30,8 +30,13 @@ function update(event) {
     lab = el("lab").value,
     dx = el("diagnosis").value;
   if (event?.target === el("lab") || !lab) el("value").value = "";
-  el("age").disabled = !drug;
-  if (!drug) el("age").value = 0;
+  el("age").disabled = !drug && !lab;
+  document.querySelector('label[for="age"]').textContent = drug
+    ? "Minimum age at first prescription"
+    : lab
+      ? "Minimum age at qualifying test"
+      : "Minimum age (select a lab or medication)";
+  if (!drug && !lab) el("age").value = 0;
   el("when").disabled = !drug || !lab;
   if (!drug || !lab) el("when").value = "";
   el("unit").disabled = el("window").disabled = !el("when").value;
@@ -65,8 +70,9 @@ function update(event) {
     chip("drug", drug);
   }
   if (age) {
-    sentence +=
-      " and were at least " + age + " years old at their first prescription";
+    if (drug)
+      sentence +=
+        " and were at least " + age + " years old at their first prescription";
     chip("age", "Age ≥ " + age);
   }
   if (lab) {
@@ -87,6 +93,7 @@ function update(event) {
       " distinct day(s)";
     chip("lab", test);
   }
+  if (age && !drug && lab) sentence += " at age " + age + " or older";
   if (when) {
     const limit = el("window").value;
     const timing =
@@ -175,8 +182,13 @@ async function run() {
       "All patients",
       f.diagnosis && "Diagnosis",
       f.drug && "Medication",
-      f.age && "Age at first prescription",
-      f.lab && (f.after ? "Later qualifying lab" : "Qualifying lab"),
+      f.age && f.drug && "Age at first prescription",
+      f.lab &&
+        (f.age && !f.drug
+          ? "Qualifying lab at selected age"
+          : f.after
+            ? "Later qualifying lab"
+            : "Qualifying lab"),
     ].filter(Boolean);
     data.forEach((n, i) => {
       el("bars").insertAdjacentHTML(
@@ -401,7 +413,7 @@ el("ask").onsubmit = async (e) => {
     el("when").value = f.after ? "after" : f.before ? "before" : "";
     update();
     a.textContent =
-      "Draft ready. Check the query preview, then run the cohort query.";
+      "Filters ready. Click “Run cohort query” below to calculate the count.";
   } catch {
     if (request !== version) return;
     clearResult("No query ran. Please try again.");

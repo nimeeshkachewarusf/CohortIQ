@@ -74,6 +74,11 @@ class ResearchTests(unittest.TestCase):
         self.assertEqual(result(before=True, window=1), {1})
         self.assertFalse(result(before=True, window=1, readings=2))
         self.assertFalse(result(age=21))
+        # Three distinct qualifying days on or after the birthday, one before it.
+        f = Filters(lab="a", age=20, readings=3)
+        self.assertEqual(cohorts(db, f)[-1], {1})
+        self.assertFalse(cohorts(db, f.model_copy(update={"readings": 4}))[-1])
+        self.assertEqual(receipt(f, [20, 10], "test")["anchor"], "qualifying lab date")
         db.close()
 
     def test_receipt(self):
