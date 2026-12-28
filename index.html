@@ -46,6 +46,7 @@
             <path d="M4 4h16v16H4z M7 12h2l2-5 3 10 2-5h1" /></svg
           >Resilience Lab</a
         >
+        <a href="#performance"><svg viewBox="0 0 24 24"><path d="M3 4v17h18 M7 17v-5 M12 17V8 M17 17V4"/></svg>Performance</a>
       </nav>
       <footer>
         <b>Local workspace</b><br />MITRE Coherent<br />Synthetic clinical data
@@ -307,6 +308,36 @@
           <div id="sweep"></div>
         </article>
       </section>
+      <section id="performance" hidden>
+        <div class="heading">
+          <h1>Performance benchmark</h1>
+          <p>Compare the same study across 10,000, 50,000 and 100,000 synthetic rows in separate DuckDB databases.</p>
+        </div>
+        <article>
+          <h2>Adult diabetes study</h2>
+          <p>Patients aged 18+ at first metformin prescription with HbA1c above 5.7% on at least two distinct days within the next 30 days.</p>
+          <button class="primary" id="benchRun">Run benchmark →</button>
+          <button id="benchSave" disabled>Download JSON ↓</button>
+          <p role="status" id="benchStatus">Uses temporary files and leaves your research history unchanged.</p>
+        </article>
+        <article id="benchReport" hidden>
+          <h2>Scaling results</h2>
+          <p id="benchSummary"></p>
+          <label for="benchMetric">Compare by</label>
+          <select id="benchMetric">
+            <option value="median_ms">Median query time (ms)</option>
+            <option value="p95_ms">95th percentile query time (ms)</option>
+            <option value="rows_per_second">Build throughput (rows/s)</option>
+            <option value="build_seconds">Build time (seconds)</option>
+          </select>
+          <div id="benchGraph"></div>
+        </article>
+        <article>
+          <h2>How to read these results</h2>
+          Each size gets one timed build excluding CSV generation, one warm-up query and 20 timed queries. P95 is the 19th fastest time. Query timings cover cohort evaluation only, excluding network, search and disclosure checks.
+          <p>Every synthetic patient has seven labs. Half qualify by design. This uniform workload measures how runtime changes with data volume. Real patient histories vary in length and complexity.</p>
+        </article>
+      </section>
       <section id="quality" hidden>
         <div class="heading">
           <h1>Clinical data lineage</h1>
@@ -418,6 +449,7 @@
         </article>
       </section>
     </main>
+    <script defer src="/web/benchmark.js"></script>
     <script src="/web/lab.js"></script>
   </body>
 </html>

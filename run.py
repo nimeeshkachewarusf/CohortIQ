@@ -1,3 +1,5 @@
+from benchmark import benchmark
+from fastapi import HTTPException
 from time import perf_counter
 from fastapi.staticfiles import StaticFiles
 from pipeline import build, secret
@@ -119,6 +121,16 @@ def create(db, stats, path=None, fingerprint="test", strict=False, build_seconds
         return evaluate(f)
 
     lab_lock = Lock()
+    benchmark_lock = Lock()
+
+    @app.post("/benchmark")
+    def performance():
+        if not benchmark_lock.acquire(blocking=False):
+            raise HTTPException(409, "Benchmark already running")
+        try:
+            return benchmark()
+        finally:
+            benchmark_lock.release()
 
     @app.post("/resilience")
     def resilience():

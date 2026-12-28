@@ -59,3 +59,11 @@ Each POST to `/resilience` creates temporary synthetic CSVs based on the Coheren
 Open Data lineage to inspect the four CSV inputs, first rejection reasons, a fictional date-shift example, and the DuckDB tables. Build time measures pipeline.build only, excluding file fingerprinting and model startup. Throughput divides all source rows by that duration. Converted units are included in accepted rows.
 
 Run a cohort and select Trace query to see the current filter sequence. Round-trip time includes the network and JSON parsing. This view reuses the released counts without another query. Editing filters clears the trace.
+
+### Performance benchmark
+
+Choose **Performance → Run benchmark** to compare 1,000, 5,000 and 10,000 fictional adults. Each has a diabetes diagnosis, a metformin prescription and seven daily HbA1c results. Half exceed 5.7% on at least two days within 30 days after starting treatment. Each run verifies that expected count. Download JSON for filters, DuckDB version, start time and raw samples.
+
+POST /benchmark allows one benchmark at a time per server process. Each size uses a fresh temporary CSV set and in-memory database. Build throughput includes CSV ingestion and transformations, excluding fixture creation. One warm-up precedes 20 sequential cohort evaluations per size. P95 uses nearest rank. Timings exclude HTTP, search and privacy checks. No patient data or privacy history from the live workspace is used.
+
+Compare repeated runs on the same machine under similar load. Fixed startup costs affect smaller builds. These measurements cover a uniform synthetic workload and do not predict production capacity or concurrent-user performance.

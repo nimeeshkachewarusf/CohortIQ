@@ -814,3 +814,10 @@ label {
   #flow button:last-child { grid-column: span 2; }
   #stage .row { flex-wrap: wrap; }
 }
+
+#performance article { margin-bottom: 16px; }
+#benchRun, #benchSave { margin: 4px 0; }
+#benchStatus { color: var(--muted); margin-bottom: 0; }
+#benchGraph .track { height: 12px; }
+#benchGraph .row { flex-wrap: wrap; }
+#benchGraph .track:last-child .bar { background: var(--ink); }
