@@ -14,6 +14,8 @@ function clearResult(msg = "Run again to update the results.") {
   el("total").textContent = "—";
   el("status").textContent = msg;
   el("bars").replaceChildren();
+  el("trace").replaceChildren();
+  el("traceText").textContent = "Run a cohort query to see its steps.";
 }
 
 function dismiss() {
@@ -164,6 +166,7 @@ async function run() {
   clearResult("Calculating…");
   const id = version;
   const f = currentFilters();
+  const started = performance.now();
   try {
     let r = await fetch("/research", {
         method: "POST",
@@ -179,6 +182,7 @@ async function run() {
       );
       el("total").textContent = "Withheld";
       el("status").className = "blocked";
+      el("traceText").textContent = "Withheld by the privacy policy. No step counts available.";
       logRun("Withheld");
       suggest(f);
       revealResult();
@@ -186,7 +190,9 @@ async function run() {
       return;
     }
     if (!r.ok) return clearResult(data.detail);
+    const latency = Math.round(performance.now() - started);
     show(data);
+    el("traceText").textContent = data.description + " · " + latency + " ms round trip · Distinct patients";
     data = data.counts;
     el("total").textContent = fmt(data.at(-1));
     logRun(fmt(data.at(-1)) + " patients");
@@ -225,6 +231,7 @@ async function run() {
           '%"></div></div>',
       );
     });
+    el("trace").replaceChildren(...el("bars").cloneNode(true).childNodes);
   } catch {
     if (id === version) clearResult("Unable to load results.");
   }
@@ -300,7 +307,7 @@ fetch("/info")
       el(k).add(new Option("Any", ""));
     for (let [k, v, label, code] of d.catalog)
       el(k).add(new Option(label + " · " + code, v));
-    renderData(d.stats);
+    renderData(d.stats, d.build_seconds);
     empty();
     update();
     privacy();
@@ -521,7 +528,20 @@ function metric(title, value) {
     "</strong></article>"
   );
 }
-function renderData(stats) {
+function selectStage(index) {
+  Array.from(el("flow").children).forEach((button, i) => {
+    button.setAttribute("aria-pressed", String(i === index));
+    el("stage").children[i].hidden = i !== index;
+  });
+}
+Array.from(el("flow").children).forEach((button, i) => {
+  button.onclick = () => selectStage(i);
+});
+el("viewTrace").onclick = () => selectStage(4);
+el("traceText").textContent = "Run a cohort query to see its steps.";
+
+function renderData(stats, seconds) {
+  const reasons = new Map();
   let total = 0,
     accepted = 0,
     changed = 0,
@@ -549,7 +569,33 @@ function renderData(stats) {
       line.append(label, fmt(value));
       box.append(line);
     }
-    el("quality").append(box);
+    el("sources").append(box);
+    for (const [reason, count] of Object.entries(counts)) {
+      if (reason !== "accepted" && reason !== "units changed")
+        reasons.set(reason, (reasons.get(reason) || 0) + count);
+    }
+  }
+  el("timings").innerHTML =
+    metric("Build time", seconds ? seconds.toFixed(2) + " s" : "—") +
+    metric("Source rows / sec", seconds ? fmt(Math.round(total / seconds)) : "—") +
+    metric("Accepted", fmt(accepted)) +
+    metric("Rejected incl. duplicates", fmt(total - accepted));
+  el("stored").textContent = fmt(accepted) + " accepted source rows · " +
+    fmt(changed) + " unit conversions";
+  if (!reasons.size) el("reasons").textContent = "No rejected rows.";
+  for (const [reason, count] of [...reasons].sort((a,b) => b[1] - a[1])) {
+    const line = document.createElement("div");
+    line.className = "row stat";
+    const label = document.createElement("span");
+    label.textContent = reason;
+    line.append(label, fmt(count));
+    const track = document.createElement("div");
+    track.className = "track";
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.style.width = (100 * count / (total - accepted)) + "%";
+    track.append(bar);
+    el("reasons").append(line, track);
   }
   el("kpis").innerHTML =
     metric("Patients", fmt(stats.patients.accepted || 0)) +

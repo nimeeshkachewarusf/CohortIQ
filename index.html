@@ -35,7 +35,7 @@
             <path
               d="M4 6C4 1 20 1 20 6S4 11 4 6V18C4 23 20 23 20 18V6 M4 12C4 17 20 17 20 12"
             /></svg
-          >Data quality</a
+          >Data lineage</a
         ><a href="#safety"
           ><svg viewBox="0 0 24 24">
             <path d="M12 2l9 4v5q-1 8-9 11Q4 19 3 11V6z M8 12l3 3 5-6" /></svg
@@ -271,7 +271,7 @@
             <button id="receipt" disabled>Export JSON receipt ↓</button>
             <button id="pin" disabled>Pin as cohort A</button>
             <p id="stamp"></p>
-            <a href="#analysis">Open analysis →</a>
+            <a href="#analysis">Open analysis →</a> <a id="viewTrace" href="#quality">Trace query →</a>
           </article>
         </div>
       </section>
@@ -309,12 +309,38 @@
       </section>
       <section id="quality" hidden>
         <div class="heading">
-          <h1>Data quality</h1>
+          <h1>Clinical data lineage</h1>
           <p>
             Every source row is accepted or assigned its first rejection reason.
           </p>
         </div>
-        <div id="quality"></div>
+        <div id="timings"></div>
+        <div id="flow" role="group" aria-label="Explore pipeline stages">
+          <button aria-pressed="true">01 · CSV input</button>
+          <button>02 · Validation</button>
+          <button>03 · Privacy</button>
+          <button>04 · DuckDB</button>
+          <button>05 · Query</button>
+        </div>
+        <article id="stage" aria-live="polite">
+          <div><h2>Source files</h2>Patients provide the identifiers used to link diagnoses, prescriptions and lab results. Select a stage above to inspect the pipeline.</div>
+          <div hidden><h2>Rejected rows by reason</h2><div id="reasons"></div></div>
+          <div hidden><h2>One patient, one date offset</h2>
+            Synthetic example with a separate demo key. HMAC-SHA256 replaces the identifier. Each patient’s dates move forward by 1–365 days together.
+            <div class="stat row">DEMO-01 <b>→ e18c06e6cc96…</b></div>
+            <div class="stat row">Prescription · Jan 1, 2023 <b>→ Aug 8, 2023</b></div>
+            <div class="stat row">Lab · Jan 15, 2023 <b>→ Aug 22, 2023</b></div>
+            <p>Both dates move 219 days. The lab still follows the prescription by 14 days.</p>
+          </div>
+          <div hidden><h2>In-memory research tables</h2>
+            Accepted records join on the patient token. DuckDB derives the drugs and rx tables from medications and keeps rejected row numbers and reasons in audit. The temporary identifier mapping is dropped.
+            <p id="stored"></p>
+          </div>
+          <div hidden><h2>Current cohort query</h2><p id="traceText"></p><div id="trace"></div>
+            <a href="#research">Open cohort builder →</a>
+          </div>
+        </article>
+        <div id="sources"></div>
         <article>
           <h2>How to read the totals</h2>
           Unit changes are included in accepted rows. The pipeline removes exact

@@ -1,3 +1,4 @@
+from time import perf_counter
 from fastapi.staticfiles import StaticFiles
 from pipeline import build, secret
 from resilience import run_checks
@@ -43,7 +44,7 @@ def encoder(path):
     return embed
 
 
-def create(db, stats, path=None, fingerprint="test", strict=False):
+def create(db, stats, path=None, fingerprint="test", strict=False, build_seconds=None):
     guard = Guard(strict)
     app = FastAPI(docs_url=None, redoc_url=None)
     app.mount(
@@ -76,7 +77,7 @@ def create(db, stats, path=None, fingerprint="test", strict=False):
 
     @app.get("/info")
     def info():
-        return dict(stats=stats, catalog=catalog, semantic=bool(embed))
+        return dict(build_seconds=build_seconds, stats=stats, catalog=catalog, semantic=bool(embed))
 
     @app.get("/search")
     def search(q: str):
@@ -174,14 +175,16 @@ if __name__ == "__main__":
             )
         except ValueError as exc:
             p.error(f"--model: {exc} Omit --model for keyword search.")
+    start = perf_counter()
     db, stats = build(opts.data_dir, secret())
+    elapsed = perf_counter() - start
     digest = hashlib.sha256()
     for name in ("patients", "conditions", "medications", "observations"):
         with (opts.data_dir / (name + ".csv")).open("rb") as file:
             while block := file.read(1048576):
                 digest.update(block)
     uvicorn.run(
-        create(db, stats, opts.model, digest.hexdigest(), opts.strict_privacy),
+        create(db, stats, opts.model, digest.hexdigest(), opts.strict_privacy, elapsed),
         port=opts.port,
         access_log=False,
     )

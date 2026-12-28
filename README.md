@@ -53,3 +53,9 @@ The review panel compares each draft to the active form. “Remove the time wind
 Open **Resilience Lab** and choose **Run all checks**. Expand any result to compare the injected condition, expected outcome and observed behavior. Filter by category or failed checks. **Export report** downloads all checks from the latest run as JSON.
 
 Each POST to `/resilience` creates temporary synthetic CSVs based on the Coherent schema, an ephemeral key, a fresh DuckDB connection and a separate guard using the active policy. No uploads, live database access or shared release history are needed. The lab tests seven malformed or duplicate records, row reconciliation, same-day timing, the exact threshold, the age boundary and three disclosure decisions. It checks the production pipeline and guard against controlled examples. It does not certify the full dataset or guarantee privacy. Run `python -m unittest -v test_resilience` to verify isolation, strict policy and detection of a deliberately missing audit entry.
+
+### Data lineage
+
+Open Data lineage to inspect the four CSV inputs, first rejection reasons, a fictional date-shift example, and the DuckDB tables. Build time measures pipeline.build only, excluding file fingerprinting and model startup. Throughput divides all source rows by that duration. Converted units are included in accepted rows.
+
+Run a cohort and select Trace query to see the current filter sequence. Round-trip time includes the network and JSON parsing. This view reuses the released counts without another query. Editing filters clears the trace.

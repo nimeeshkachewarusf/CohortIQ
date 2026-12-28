@@ -210,7 +210,7 @@ canvas {
 #kpis,
 #decisions,
 .grid,
-#quality,
+#sources,
 #pair {
   display: grid;
   gap: 16px;
@@ -233,7 +233,7 @@ strong {
 .grid {
   grid-template-columns: 1.5fr 1fr;
 }
-#quality,
+#sources,
 #pair {
   grid-template-columns: 1fr 1fr;
 }
@@ -533,7 +533,7 @@ label {
     padding: 20px;
   }
   .grid,
-  #quality,
+  #sources,
   #pair,
   #decisions {
     grid-template-columns: 1fr;
@@ -792,4 +792,25 @@ label {
   #labRows dl {
     grid-template-columns: 1fr;
   }
+}
+
+#flow, #timings {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+}
+#flow { grid-template-columns: repeat(5, 1fr); }
+#flow button[aria-pressed="true"] {
+  background: var(--green);
+  color: white;
+}
+#timings article { padding: 16px; }
+#stage { border-top: 3px solid var(--green); }
+#trace .row, #trace .track { margin-bottom: 10px; }
+#viewTrace { display: block; }
+@media (max-width: 950px) {
+  #flow, #timings { grid-template-columns: repeat(2, 1fr); }
+  #flow button:last-child { grid-column: span 2; }
+  #stage .row { flex-wrap: wrap; }
 }
