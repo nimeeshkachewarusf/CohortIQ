@@ -81,42 +81,61 @@ def cohorts(db, f):
 
 
 class Guard:
-    """Every nonempty intersection of released sets and complements must have >=10 members."""
+    """Session disclosure checks for a fixed patient universe."""
 
-    def __init__(self):
-        self.cells = []
+    def __init__(self, strict=False):
+        self.strict = strict
+        self.policy = "full partition" if strict else "pairwise difference"
+        self.history = []
         self.lock = Lock()
         self.released = self.blocked = 0
 
+    def extend(self, history, group, population):
+        if len(group) < 10 or 0 < len(population) - len(group) < 10:
+            return None
+        if self.strict:
+            cells = [
+                part
+                for cell in history
+                for part in (cell & group, cell - group)
+                if part
+            ]
+            return None if any(len(c) < 10 for c in cells) else cells
+
+        # Block near-identical and near-complementary sets. A small intersection
+        # alone is not exposed by publishing two independent totals.
+        for prior in history:
+            distance = len(prior ^ group)
+            if 0 < distance < 10 or 0 < len(population) - distance < 10:
+                return None
+        if group == population or group in history:
+            return history
+        return [*history, frozenset(group)]
+
     def release(self, steps):
         with self.lock:
-            cells = self.cells or [steps[0]]
+            history = self.history or ([steps[0]] if self.strict else [])
             # Prioritize the answer. Optional breakdowns may be more revealing.
             counts = [None] * len(steps)
             final = len(steps) - 1
             for index in [final, *range(final)]:
                 group = steps[index]
-                candidate = [
-                    part
-                    for cell in cells
-                    for part in (cell & group, cell - group)
-                    if part
-                ]
-                if len(group) < 10 or any(len(c) < 10 for c in candidate):
+                candidate = self.extend(history, group, steps[0])
+                if candidate is None:
                     if index != final:
                         continue
                     self.blocked += 1
                     raise HTTPException(
                         403, "Withheld by cohort or overlap safeguards."
                     )
-                cells = candidate
+                history = candidate
                 counts[index] = len(group)
-            self.cells = cells
+            self.history = history
             self.released += 1
             return counts
 
 
-def receipt(f, counts, fingerprint):
+def receipt(f, counts, fingerprint, policy="pairwise difference"):
     body = dict(
         version="2.0",
         dataset=fingerprint,
@@ -127,7 +146,7 @@ def receipt(f, counts, fingerprint):
         if f.drug
         else ("qualifying lab date" if f.age else None),
         frequency="distinct calendar days",
-        policy="session partition v2 (final first)",
+        policy=policy,
         dates="patient-shifted",
     )
     body["id"] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()

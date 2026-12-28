@@ -41,8 +41,8 @@ def encoder(path):
     return embed
 
 
-def create(db, stats, path=None, fingerprint="test"):
-    guard = Guard()
+def create(db, stats, path=None, fingerprint="test", strict=False):
+    guard = Guard(strict)
     app = FastAPI(docs_url=None, redoc_url=None)
     app.mount(
         "/web", StaticFiles(directory=Path(__file__).with_name("web")), name="web"
@@ -94,7 +94,7 @@ def create(db, stats, path=None, fingerprint="test"):
 
     @app.get("/privacy")
     def privacy():
-        return dict(released=guard.released, blocked=guard.blocked)
+        return dict(released=guard.released, blocked=guard.blocked, policy=guard.policy)
 
     @app.post("/interpret")
     def parse(
@@ -109,7 +109,7 @@ def create(db, stats, path=None, fingerprint="test"):
 
     @app.post("/research")
     def research(f: Filters):
-        return receipt(f, evaluate(f), fingerprint)
+        return receipt(f, evaluate(f), fingerprint, guard.policy)
 
     @app.post("/count")
     def run(f: Filters):
@@ -144,6 +144,11 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--data-dir", required=True)
     p.add_argument("--model", type=Path)
+    p.add_argument(
+        "--strict-privacy",
+        action="store_true",
+        help="Protect all intersections of prior releases",
+    )
     p.add_argument("--port", type=int, default=8000)
     opts = p.parse_args()
     try:
@@ -167,7 +172,7 @@ if __name__ == "__main__":
             while block := file.read(1048576):
                 digest.update(block)
     uvicorn.run(
-        create(db, stats, opts.model, digest.hexdigest()),
+        create(db, stats, opts.model, digest.hexdigest(), opts.strict_privacy),
         port=opts.port,
         access_log=False,
     )

@@ -226,7 +226,7 @@
             <div id="bars"></div>
             <p id="privacy"></p>
             <p>
-              Patient dates shifted · Groups below 10 and unsafe overlaps
+              Patient dates shifted · Groups below 10 and flagged comparisons
               withheld across this server session.
             </p>
             <button id="receipt" disabled>Export JSON receipt ↓</button>
@@ -296,12 +296,8 @@
             The final count must be at least 10. If the answer is safe but a
             breakdown would expose a small group, only that step is hidden.
           </p>
-          <h3>Overlap protection</h3>
-          <p>
-            Each result is checked against previously released groups and their
-            complements. The final count is checked first. Each step must leave every
-            nonempty subgroup with at least 10 people.
-          </p>
+          <h3 id="policy">Session protection</h3>
+          <p id="policyDescription"></p>
           <h3>Patient identity</h3>
           <p>
             Keyed pseudonyms link records. Each patient's dates shift together

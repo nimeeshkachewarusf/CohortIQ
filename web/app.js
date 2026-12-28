@@ -339,6 +339,10 @@ function show(item) {
 }
 async function privacy() {
   const d = await (await fetch("/privacy")).json();
+  el("policy").textContent = "Active policy · " + d.policy;
+  el("policyDescription").textContent = d.policy === "full partition"
+    ? "Each release must leave at least 10 people in every nonempty intersection of prior groups and their complements."
+    : "Counts below 10 and small nonempty complements are withheld. Each new group is compared with earlier groups and their complements. Differences of 1–9 members are blocked. Combining three or more totals may still reveal small groups.";
   el("decisions").innerHTML =
     metric("Released queries", fmt(d.released)) +
     metric("Withheld queries", fmt(d.blocked)) +

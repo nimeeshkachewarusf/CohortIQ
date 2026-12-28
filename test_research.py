@@ -73,6 +73,27 @@ class ResearchTests(unittest.TestCase):
         self.assertEqual(g.release([all_ids, set(range(10, 35))]), [50, 25])
         self.assertEqual(g.blocked, 3)
 
+    def test_unrelated_overlap_and_strict_mode(self):
+        population = set(range(100))
+        first = set(range(30))
+        second = set(range(29, 65))
+        for strict in (True, False):
+            guard = Guard(strict)
+            guard.release([population, first])
+            for group in [
+                set(range(9)),
+                set(range(29)),
+                set(range(31, 100)),
+                set(range(99)),
+            ]:
+                with self.assertRaises(HTTPException):
+                    guard.release([population, group])
+            if strict:
+                with self.assertRaises(HTTPException):
+                    guard.release([population, second])
+            else:
+                self.assertEqual(guard.release([population, second]), [100, 36])
+
     def test_calendar_and_frequency(self):
         db = duckdb.connect()
         db.execute("""create table patients as select 1 pid,date '2004-01-31'+40 birth,40 displacement;
