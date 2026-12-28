@@ -1,3 +1,4 @@
+from fastapi.staticfiles import StaticFiles
 from pipeline import build, secret
 from pathlib import Path
 from fastapi import FastAPI, Body
@@ -43,6 +44,7 @@ def encoder(path):
 def create(db, stats, path=None, fingerprint="test"):
     guard = Guard()
     app = FastAPI(docs_url=None, redoc_url=None)
+    app.mount("/web", StaticFiles(directory=Path(__file__).with_name("web")), name="web")
     aliases = {
         "4548-4": "HbA1c A1c glycated hemoglobin long term blood sugar",
         "44054006": "type 2 diabetes T2DM",
