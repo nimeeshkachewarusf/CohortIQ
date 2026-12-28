@@ -147,11 +147,37 @@ def create(db, stats, path=None):
     return app
 
 
+def input_folder(folder, required):
+    root = Path(folder).resolve()
+    missing = [name for name in required if not (root / name).is_file()]
+    if not missing:
+        return root
+    if len(missing) == len(required) and root.is_dir():
+        matches = [child for child in root.iterdir()
+                   if child.is_dir() and not child.is_symlink()
+                   and all((child / name).is_file() for name in required)]
+        if len(matches) == 1:
+            print(f"Using nested folder {matches[0]}")
+            return matches[0]
+    raise ValueError(f"Missing in {root}: {', '.join(missing)}. "
+                     "Point to the extracted folder containing these files.")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--data-dir", required=True)
     p.add_argument("--model", type=Path)
     p.add_argument("--port", type=int, default=8000)
     opts = p.parse_args()
+    try:
+        opts.data_dir = input_folder(opts.data_dir, (
+            "patients.csv", "conditions.csv", "medications.csv", "observations.csv"))
+    except ValueError as exc:
+        p.error(f"--data-dir: {exc}")
+    if opts.model:
+        try:
+            opts.model = input_folder(opts.model, ("tokenizer.json", "model_quint8_avx2.onnx"))
+        except ValueError as exc:
+            p.error(f"--model: {exc} Omit --model for keyword search.")
     db, stats = build(opts.data_dir, secret())
     uvicorn.run(create(db, stats, opts.model), port=opts.port, access_log=False)

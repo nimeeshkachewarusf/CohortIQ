@@ -1,4 +1,4 @@
-from run import build, create
+from run import build, create, input_folder
 from fastapi.testclient import TestClient
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -6,6 +6,23 @@ import unittest
 
 
 class Checks(unittest.TestCase):
+    def test_input_folder(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            names = ("patients.csv", "conditions.csv")
+            with self.assertRaisesRegex(ValueError, "patients.csv"):
+                input_folder(root, names)
+            for child in ("first", "second"):
+                nested = root / child
+                nested.mkdir()
+                for name in names:
+                    (nested / name).touch()
+                self.assertEqual(input_folder(nested, names), nested)
+                if child == "first":
+                    self.assertEqual(input_folder(root, names), nested)
+            with self.assertRaises(ValueError):
+                input_folder(root, names)
+
     def test_edges(self):
         with TemporaryDirectory() as folder:
 
