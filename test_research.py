@@ -5,6 +5,20 @@ from research import Filters, Guard, cohorts, interpret, receipt
 
 
 class ResearchTests(unittest.TestCase):
+    def test_implicit_patient_population(self):
+        catalog = [
+            ("diagnosis", "44054006", "Diabetes", "44054006"),
+            ("lab", "4548-4", "A1c · %", "4548-4"),
+        ]
+        self.assertEqual(
+            interpret("How many with diabetes had HbA1c above 1% ?", catalog),
+            Filters(diagnosis="44054006", lab="4548-4", value=1),
+        )
+        self.assertEqual(
+            interpret("How many had HbA1c above 1%?", catalog),
+            Filters(lab="4548-4", value=1),
+        )
+
     def test_interpret(self):
         catalog = [
             ("diagnosis", "44054006", "Diabetes", "44054006"),

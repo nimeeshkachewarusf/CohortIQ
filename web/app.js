@@ -344,6 +344,9 @@ el("unpin").onclick = () => {
 el("ask").onsubmit = async (e) => {
   e.preventDefault();
   const a = el("answer");
+  clearResult("Reviewing the question…");
+  const request = version;
+  a.textContent = "Checking the question…";
   try {
     const r = await fetch("/interpret", {
       method: "POST",
@@ -351,7 +354,9 @@ el("ask").onsubmit = async (e) => {
       body: JSON.stringify({ question: el("question").value }),
     });
     const f = await r.json();
+    if (request !== version) return;
     if (!r.ok) {
+      clearResult("No query ran. Edit the question or check the manual filters.");
       a.textContent = f.detail + " Current filters unchanged.";
       return;
     }
@@ -374,6 +379,8 @@ el("ask").onsubmit = async (e) => {
     a.textContent =
       "Draft ready. Check the query preview, then run the cohort query.";
   } catch {
+    if (request !== version) return;
+    clearResult("No query ran. Please try again.");
     a.textContent = "Could not interpret this question.";
   }
 };

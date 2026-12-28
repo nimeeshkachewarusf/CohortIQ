@@ -122,6 +122,9 @@ def interpret(question, catalog):
     s = " ".join(question.lower().strip(" ?.!").split())
     s = re.sub(r"^how many ", "", s)
     s = re.sub(r"^(patients|people) who ", r"\1 ", s)
+    # An omitted population means all patients, without an age restriction.
+    if s.startswith(("with ", "had ", "have ")):
+        s = "patients " + s
     for i, word in enumerate(
         "one two three four five six seven eight nine ten eleven twelve".split(), 1
     ):
@@ -132,7 +135,7 @@ def interpret(question, catalog):
         s,
     )
     if not m:
-        raise HTTPException(400, "Use the example format or set filters manually.")
+        raise HTTPException(400, "Try “How many patients with diabetes had HbA1c above 5.7%?”")
     who, dx, lab, op, value, pct, n, unit, relation, drug = m.groups()
 
     def match(kind, name):
