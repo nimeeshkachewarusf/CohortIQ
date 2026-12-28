@@ -8,3 +8,4 @@ model/
 *.zip
 coherent-clinical-data-csv/
 *.duckdb*
+.demo-venv/

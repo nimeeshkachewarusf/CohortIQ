@@ -1,0 +1,9 @@
+services:
+  cohortiq:
+    build: .
+    ports:
+      - "127.0.0.1:${COHORTIQ_PORT:-8000}:8000"
+    volumes:
+      - state:/state
+volumes:
+  state:

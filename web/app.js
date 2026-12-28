@@ -300,6 +300,8 @@ el("lookup").onsubmit = async (e) => {
 fetch("/info")
   .then((r) => r.json())
   .then((d) => {
+    el("demoNotice").hidden = !d.demo;
+    el("sourceName").textContent = d.demo ? "Generated demo" : "MITRE Coherent";
     el("mode").textContent = d.semantic
       ? "Local MiniLM + keyword search"
       : "Keyword and alias search";

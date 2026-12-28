@@ -49,7 +49,7 @@
         <a href="#performance"><svg viewBox="0 0 24 24"><path d="M3 4v17h18 M7 17v-5 M12 17V8 M17 17V4"/></svg>Performance</a>
       </nav>
       <footer>
-        <b>Local workspace</b><br />MITRE Coherent<br />Synthetic clinical data
+        <b>Local workspace</b><br /><span id="sourceName">Clinical CSVs</span><br />Synthetic clinical data
       </footer>
     </aside>
     <main>
@@ -57,6 +57,7 @@
         <span>Clinical research &nbsp; / &nbsp; <b id="crumb"></b></span
         ><span class="badge">Aggregate access</span>
       </header>
+      <p id="demoNotice" hidden>Demo dataset · 40 fictional patients. Results here use generated examples, not the full MITRE Coherent dataset.</p>
       <div id="error" role="alert">Loading clinical data…</div>
       <section id="overview">
         <div class="row heading">

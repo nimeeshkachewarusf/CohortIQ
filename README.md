@@ -1,7 +1,42 @@
 # CohortIQ
-A local research demo for Dumroo problem 3. Use only the designated synthetic MITRE Coherent CSVs (CC BY 4.0). No data is bundled.
 
-## Run
+Local research demo for Dumroo problem 3. Use synthetic data only. The full study uses the designated MITRE Coherent CSVs (CC BY 4.0). No clinical files, model weights or local keys are bundled.
+
+## Quick start for judges
+
+From the project directory, choose **one** launch method. The first install requires internet. The demo creates 40 fictional patients and deliberately flawed observations in temporary files. It uses keyword and alias search.
+
+**Python 3.12** on Windows, macOS or Linux
+
+```sh
+python start.py
+```
+
+On Windows use `py -3.12 start.py` if needed. On macOS or Linux try `python3.12 start.py`. The launcher creates a separate .demo-venv, installs requirements.lock and reuses it until that file changes. No activation required.
+
+**Docker Desktop or Docker Compose v2** with Linux containers
+
+```sh
+docker compose up --build
+```
+
+Open http://127.0.0.1:8000 after startup. In the cohort builder select **Metformin preset**. The demo should show 40 patients initially and **10 eligible patients**. Inspect Data lineage for rejection reasons. GET /health reports readiness and demo mode. Stop with Ctrl+C. If port 8000 is busy, use `python start.py --demo --port 8080` or set COHORTIQ_PORT to 8080 before starting Compose.
+
+## Full dataset
+
+Extract the supplied ZIP to coherent-clinical-data-csv in the project directory. Stop the demo first. Choose one command.
+
+```sh
+python start.py --data-dir coherent-clinical-data-csv
+```
+
+```sh
+docker compose -f compose.yaml -f compose.data.yaml up --build
+```
+
+Compose mounts the CSV directory read-only. Set COHORTIQ_DATA for another absolute directory readable by the container user. The state volume retains the local key across restarts. The server rebuilds the database in memory and resets query history on restart. The host port binds to loopback. Keep this unauthenticated application local. The Docker setup uses keyword search. For semantic search use the native setup below.
+
+## Manual setup with optional semantic search
 Use Python 3.12 in a writable project directory. Extract the ZIP first. Supply the folder directly containing patients.csv, conditions.csv, medications.csv and observations.csv.
 
 ```sh
@@ -15,7 +50,7 @@ python run.py --data-dir /path/to/coherent-clinical-data-csv --model model
 Open http://127.0.0.1:8000. On Windows activate with .venv\Scripts\activate. To skip the model download, omit the fetch command and --model model. Keyword and alias search remain available. The optional model is sentence-transformers/all-MiniLM-L6-v2 (Apache 2.0) from Hugging Face. Only the model fetch needs internet after installation. Search uses locally pooled normalized token vectors and cosine similarity with exact code and substring priority. Suggestions require user selection. No patient vectors are created.
 
 ## Demo and checks
-Run `python -m unittest -v` for synthetic boundary and rejection checks. Inspect Data quality, search for long term blood sugar, select HbA1c and run the preset. Try a very high threshold to demonstrate suppression. Clear filters with Any to count by one concept alone. Age is evaluated at first prescription. The lab condition uses the last matching date, equivalent to existence after the earliest prescription. Dates use the written day. Diagnosis can be from any date.
+Run `python -m unittest -v` for synthetic boundary and rejection checks. Inspect Data lineage, search for long term blood sugar, select HbA1c and run the preset. Try a very high threshold to demonstrate suppression. Clear filters with Any to count by one concept alone. Age is evaluated at first prescription. The lab condition uses the last matching date, equivalent to existence after the earliest prescription. Dates use the written day. Diagnosis can be from any date.
 
 POST /count accepts JSON such as
 ```json

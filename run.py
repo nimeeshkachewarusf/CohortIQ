@@ -3,7 +3,9 @@ from fastapi import HTTPException
 from time import perf_counter
 from fastapi.staticfiles import StaticFiles
 from pipeline import build, secret
-from resilience import run_checks
+from resilience import run_checks, fixture
+from tempfile import TemporaryDirectory
+from contextlib import nullcontext
 from threading import Lock
 from pathlib import Path
 from fastapi import FastAPI, Body
@@ -46,7 +48,15 @@ def encoder(path):
     return embed
 
 
-def create(db, stats, path=None, fingerprint="test", strict=False, build_seconds=None):
+def create(
+    db,
+    stats,
+    path=None,
+    fingerprint="test",
+    strict=False,
+    build_seconds=None,
+    demo=False,
+):
     guard = Guard(strict)
     app = FastAPI(docs_url=None, redoc_url=None)
     app.mount(
@@ -77,9 +87,19 @@ def create(db, stats, path=None, fingerprint="test", strict=False, build_seconds
     def home():
         return FileResponse(Path(__file__).with_name("index.html"))
 
+    @app.get("/health")
+    def health():
+        return {"status": "ready", "demo": demo}
+
     @app.get("/info")
     def info():
-        return dict(build_seconds=build_seconds, stats=stats, catalog=catalog, semantic=bool(embed))
+        return dict(
+            demo=demo,
+            build_seconds=build_seconds,
+            stats=stats,
+            catalog=catalog,
+            semantic=bool(embed),
+        )
 
     @app.get("/search")
     def search(q: str):
@@ -164,7 +184,12 @@ def input_folder(folder, required):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--data-dir", required=True)
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument("--data-dir")
+    source.add_argument(
+        "--demo", action="store_true", help="Generate a 40-patient example"
+    )
+    p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--model", type=Path)
     p.add_argument(
         "--strict-privacy",
@@ -173,13 +198,6 @@ if __name__ == "__main__":
     )
     p.add_argument("--port", type=int, default=8000)
     opts = p.parse_args()
-    try:
-        opts.data_dir = input_folder(
-            opts.data_dir,
-            ("patients.csv", "conditions.csv", "medications.csv", "observations.csv"),
-        )
-    except ValueError as exc:
-        p.error(f"--data-dir: {exc}")
     if opts.model:
         try:
             opts.model = input_folder(
@@ -187,16 +205,42 @@ if __name__ == "__main__":
             )
         except ValueError as exc:
             p.error(f"--model: {exc} Omit --model for keyword search.")
-    start = perf_counter()
-    db, stats = build(opts.data_dir, secret())
-    elapsed = perf_counter() - start
-    digest = hashlib.sha256()
-    for name in ("patients", "conditions", "medications", "observations"):
-        with (opts.data_dir / (name + ".csv")).open("rb") as file:
-            while block := file.read(1048576):
-                digest.update(block)
+    with TemporaryDirectory() if opts.demo else nullcontext() as folder:
+        if opts.demo:
+            opts.data_dir = Path(folder)
+            fixture(opts.data_dir)
+        else:
+            try:
+                opts.data_dir = input_folder(
+                    opts.data_dir,
+                    (
+                        "patients.csv",
+                        "conditions.csv",
+                        "medications.csv",
+                        "observations.csv",
+                    ),
+                )
+            except ValueError as exc:
+                p.error(f"--data-dir: {exc}")
+        start = perf_counter()
+        db, stats = build(opts.data_dir, secret())
+        elapsed = perf_counter() - start
+        digest = hashlib.sha256()
+        for name in ("patients", "conditions", "medications", "observations"):
+            with (opts.data_dir / (name + ".csv")).open("rb") as file:
+                while block := file.read(1048576):
+                    digest.update(block)
     uvicorn.run(
-        create(db, stats, opts.model, digest.hexdigest(), opts.strict_privacy, elapsed),
+        create(
+            db,
+            stats,
+            opts.model,
+            digest.hexdigest(),
+            opts.strict_privacy,
+            elapsed,
+            opts.demo,
+        ),
+        host=opts.host,
         port=opts.port,
         access_log=False,
     )

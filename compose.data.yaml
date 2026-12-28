@@ -1,0 +1,10 @@
+services:
+  cohortiq:
+    command: ["--data-dir", "/data"]
+    volumes:
+      - type: bind
+        source: ${COHORTIQ_DATA:-./coherent-clinical-data-csv}
+        target: /data
+        read_only: true
+        bind:
+          create_host_path: false
