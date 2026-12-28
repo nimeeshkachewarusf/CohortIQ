@@ -30,6 +30,29 @@ Age 18+ at prescription   ████████████      30
 Later HbA1c above 5.7%    ████              10
 ```
 
+## Features
+
+### Build and compare cohorts
+
+| Feature | What you can do |
+| --- | --- |
+| Conversational queries | Turn English questions into editable filters. Review changes from follow-ups like “What about within 90 days?” |
+| Clinical concept search | Find diagnoses, medications and labs by code, keyword or alias. Enable local MiniLM for semantic search. |
+| Temporal filters | Set age, lab thresholds, time windows before or after the first prescription, and minimum distinct test days. |
+| Cohort comparison | Pin cohort A and compare its criteria and count with cohort B. |
+| Sensitivity analysis | Vary a lab threshold while holding other filters fixed. |
+| Query history and provenance | Restore a draft or export a JSON receipt with filters, released counts, dataset fingerprint and privacy policy. |
+
+### Inspect the pipeline
+
+| Feature | What you can check |
+| --- | --- |
+| Data lineage | Trace CSV rows through validation, duplicate removal and unit conversion. Inspect rejection reasons and query timings. |
+| Pseudonymization | See how patient tokens replace IDs and consistent date shifts preserve intervals between events. |
+| Privacy controls | Track counts of released and withheld queries. Strict mode checks all intersections of prior releases. |
+| Resilience Lab | Run 14 isolated checks for invalid records, boundary cases and privacy rules. |
+| Performance | Compare build throughput, median query time and P95 latency across 10,000 to 100,000 synthetic rows. |
+
 ## How it works
 
 ```mermaid
@@ -47,15 +70,6 @@ flowchart TD
 ```
 
 **Use synthetic data only.** CohortIQ withholds counts below 10 and checks for revealing overlaps with earlier results. Restarting the server clears that history. Keep the app local.
-
-## Explore the workspace
-
-| Open | What to try |
-| --- | --- |
-| Analysis | Compare two cohorts or vary a lab threshold. |
-| Data lineage | Inspect rejected rows and date shifts. |
-| Resilience Lab | Run 14 checks on deliberately flawed examples. |
-| Performance | Compare query times across 10,000 to 100,000 rows. |
 
 ## Run the full study
 
