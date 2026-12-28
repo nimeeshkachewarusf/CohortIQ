@@ -1,9 +1,14 @@
 const el = (id) => document.getElementById(id),
   fmt = (n) => n.toLocaleString("en-US");
+let currentEntry = null;
+const entries = [];
 let version = 0,
   lookupVersion = 0;
 function clearResult(msg = "Run again to update the results.") {
   version++;
+  el("refine").hidden = true;
+  el("broaden").hidden = true;
+  el("review").hidden = true;
   show(null);
   el("status").className = "";
   el("total").textContent = "—";
@@ -25,6 +30,10 @@ function empty() {
   el("op").value = ">";
 }
 function update(event) {
+  el("review").hidden = true;
+  currentEntry = null;
+  el("answer").textContent =
+    "Ask a full question to start fresh or use “What about…” to refine these filters.";
   el("filters").querySelector(".primary").disabled = false;
   const drug = el("drug").value,
     lab = el("lab").value,
@@ -90,7 +99,7 @@ function update(event) {
       test +
       " on at least " +
       el("readings").value +
-      " distinct day(s)";
+      (el("readings").value === "1" ? " day" : " distinct days");
     chip("lab", test);
   }
   if (age && !drug && lab) sentence += " at age " + age + " or older";
@@ -170,6 +179,9 @@ async function run() {
       );
       el("total").textContent = "Withheld";
       el("status").className = "blocked";
+      logRun("Withheld");
+      suggest(f);
+      revealResult();
       compare();
       return;
     }
@@ -177,6 +189,8 @@ async function run() {
     show(data);
     data = data.counts;
     el("total").textContent = fmt(data.at(-1));
+    logRun(fmt(data.at(-1)) + " patients");
+    revealResult();
     el("status").textContent = data.includes(null)
       ? "The final count is available. Some intermediate counts are hidden to protect small groups."
       : "Distinct patients at each step";
@@ -194,7 +208,10 @@ async function run() {
     ].filter(Boolean);
     data.forEach((n, i) => {
       if (n === null) {
-        el("bars").insertAdjacentHTML("beforeend", '<div class="row">' + names[i] + '<b>Withheld</b></div>');
+        el("bars").insertAdjacentHTML(
+          "beforeend",
+          '<div class="row">' + names[i] + "<b>Withheld</b></div>",
+        );
         return;
       }
       el("bars").insertAdjacentHTML(
@@ -215,6 +232,7 @@ async function run() {
 function preset() {
   dismiss();
   el("search").value = "";
+  el("question").value = "";
   for (let [k, v] of Object.entries({
     drug: "metformin",
     lab: "4548-4",
@@ -340,9 +358,10 @@ function show(item) {
 async function privacy() {
   const d = await (await fetch("/privacy")).json();
   el("policy").textContent = "Active policy · " + d.policy;
-  el("policyDescription").textContent = d.policy === "full partition"
-    ? "Each release must leave at least 10 people in every nonempty intersection of prior groups and their complements."
-    : "Counts below 10 and small nonempty complements are withheld. Each new group is compared with earlier groups and their complements. Differences of 1–9 members are blocked. Combining three or more totals may still reveal small groups.";
+  el("policyDescription").textContent =
+    d.policy === "full partition"
+      ? "Each release must leave at least 10 people in every nonempty intersection of prior groups and their complements."
+      : "Counts below 10 and small nonempty complements are withheld. Each new group is compared with earlier groups and their complements. Differences of 1–9 members are blocked. Combining three or more totals may still reveal small groups.";
   el("decisions").innerHTML =
     metric("Released queries", fmt(d.released)) +
     metric("Withheld queries", fmt(d.blocked)) +
@@ -369,6 +388,7 @@ el("unpin").onclick = () => {
   compare();
 };
 el("question").oninput = () => {
+  currentEntry = null;
   el("answer").textContent =
     "Review to update the filters. Start with “What about…” to refine them.";
   el("filters").querySelector(".primary").disabled = true;
@@ -405,23 +425,7 @@ el("ask").onsubmit = async (e) => {
       a.textContent = f.detail + " Current filters unchanged.";
       return;
     }
-    empty();
-    dismiss();
-    for (let k of [
-      "drug",
-      "diagnosis",
-      "lab",
-      "op",
-      "value",
-      "age",
-      "unit",
-      "readings",
-      "window",
-    ])
-      el(k).value =
-        (k === "window" && !f[k]) || (k === "value" && !f.lab) ? "" : f[k];
-    el("when").value = f.after ? "after" : f.before ? "before" : "";
-    update();
+    applyDraft(f, el("question").value);
     a.textContent =
       "Filters ready. Click “Run cohort query” below to calculate the count.";
   } catch {
@@ -610,3 +614,210 @@ function draw() {
 window.addEventListener("hashchange", route);
 window.addEventListener("resize", draw);
 route();
+
+function summarize(f) {
+  const selected = (k) =>
+    Array.from(el(k).options)
+      .find((o) => o.value === f[k])
+      ?.text.split(" · ")[0] || f[k];
+  const parts = {};
+  if (f.diagnosis) parts.Diagnosis = selected("diagnosis");
+  if (f.drug) parts.Medication = f.drug;
+  if (f.age)
+    parts.Age = "≥ " + f.age + (f.drug ? " at first prescription" : " at test");
+  if (f.lab) {
+    parts.Lab = f.lab === "4548-4" ? "HbA1c" : selected("lab");
+    const unit =
+      Array.from(el("lab").options)
+        .find((o) => o.value === f.lab)
+        ?.text.split(" · ")[1] || "";
+    parts.Threshold = f.op + " " + f.value + " " + unit;
+    if (f.readings > 1) parts.Frequency = f.readings + " distinct days";
+  }
+  if (f.after || f.before) {
+    parts.Timing = (f.after ? "After" : "Before") + " first prescription";
+    parts.Window = f.window ? f.window + " " + f.unit : "No limit";
+  }
+  return parts;
+}
+function changes(old, next) {
+  const diff = el("diff");
+  diff.replaceChildren();
+  let changed = [],
+    kept = [];
+  for (const key of new Set([...Object.keys(next), ...Object.keys(old)])) {
+    const a = old[key],
+      b = next[key];
+    if (a === b) kept.push(key + " · " + b);
+    else changed.push(key + " · " + (a ? a + " → " : "") + (b || "Removed"));
+  }
+  el("reviewTitle").textContent = Object.keys(old).length
+    ? "Review changes"
+    : "Review filters";
+  for (const [label, items] of [
+    [Object.keys(old).length ? "Changed" : "Added", changed],
+    ["Kept", kept],
+  ]) {
+    if (!items.length) continue;
+    let row = document.createElement("div"),
+      title = document.createElement("b");
+    title.textContent = label;
+    row.append(title);
+    row.className = label === "Kept" ? "kept" : "changed";
+    for (const text of items) {
+      let tag = document.createElement("span");
+      tag.textContent = text;
+      row.append(tag);
+    }
+    diff.append(row);
+  }
+}
+function applyDraft(f, question) {
+  const previous = summarize(currentFilters());
+  el("question").value = question;
+  empty();
+  dismiss();
+  for (let k of [
+    "drug",
+    "diagnosis",
+    "lab",
+    "op",
+    "value",
+    "age",
+    "unit",
+    "readings",
+    "window",
+  ])
+    el(k).value =
+      (k === "window" && !f[k]) || (k === "value" && !f.lab) ? "" : f[k];
+  el("when").value = f.after ? "after" : f.before ? "before" : "";
+  update();
+
+  changes(previous, summarize(f));
+  el("review").hidden = false;
+  el("unlimit").hidden = !f.window;
+  logRun("Draft", question);
+}
+function logRun(state, title = "Manual criteria") {
+  if (!currentEntry || currentEntry.state !== "Draft") {
+    currentEntry = {
+      title: currentEntry?.title || title,
+      filters: currentFilters(),
+      preview: el("preview").textContent,
+    };
+    entries.unshift(currentEntry);
+    entries.splice(20);
+  }
+  currentEntry.state = state;
+  el("historyOpen").textContent = "History (" + entries.length + ")";
+}
+el("historyOpen").onclick = () => {
+  const past = el("past");
+  past.replaceChildren();
+  if (!entries.length)
+    past.textContent =
+      "Your questions will appear here after you review filters.";
+  for (const item of entries) {
+    const record = document.createElement("div"),
+      label = document.createElement("b"),
+      summary = document.createElement("p"),
+      restore = document.createElement("button"),
+      badge = document.createElement("strong");
+    label.textContent = item.title;
+    badge.textContent = item.state;
+    summary.textContent = item.preview;
+    restore.textContent = "Restore filters";
+    restore.onclick = () => {
+      el("historyPanel").close();
+      tab(false);
+      applyDraft(
+        item.filters,
+        item.title === "Manual criteria" ? "" : item.title,
+      );
+      el("answer").textContent =
+        "Restored as a draft. Review before running again.";
+      el("review").scrollIntoView({ block: "center" });
+    };
+    record.append(badge, label, summary, restore);
+    past.append(record);
+  }
+  el("forget").disabled = !entries.length;
+  el("historyPanel").showModal();
+};
+el("closeHistory").onclick = () => el("historyPanel").close();
+el("forget").onclick = () => {
+  entries.length = 0;
+  currentEntry = null;
+  el("historyOpen").textContent = "History (0)";
+  el("historyPanel").close();
+};
+el("refine").onclick = () => {
+  tab(false);
+  el("question").value = "What about ";
+  el("question").focus();
+  el("answer").textContent =
+    "Continue the question to change one filter. Your last result stays visible until you edit.";
+};
+function revealResult() {
+  el("refine").hidden = !(
+    el("lab").value ||
+    el("drug").value ||
+    el("diagnosis").value
+  );
+  el("answer").textContent =
+    "Query complete. Ask a follow-up or review a new question.";
+
+  if (location.hash === "#research")
+    requestAnimationFrame(() =>
+      el("output").scrollIntoView({ block: "nearest" }),
+    );
+}
+function removeLimit() {
+  const f = currentFilters();
+  applyDraft({ ...f, window: 0, unit: "days" }, "Remove the time window");
+  el("answer").textContent =
+    "Time limit removed. The before or after rule still applies.";
+  el("review").scrollIntoView({ block: "center" });
+}
+el("unlimit").onclick = removeLimit;
+function suggest(f) {
+  const box = el("broaden"),
+    action = el("adjust");
+  const option = f.window
+    ? [
+        "Remove time window",
+        "Keep the prescription timing and include all matching dates.",
+        removeLimit,
+      ]
+    : f.readings > 1
+      ? [
+          "Use one qualifying day",
+          "Include people with a single qualifying result.",
+          () => applyDraft({ ...f, readings: 1 }, "Require one qualifying day"),
+        ]
+      : f.age
+        ? [
+            "Remove age filter",
+            "Include patients of all ages.",
+            () => applyDraft({ ...f, age: 0 }, "Remove age filter"),
+          ]
+        : f.after || f.before
+          ? [
+              "Allow any test date",
+              "Keep the medication and lab criteria.",
+              () =>
+                applyDraft(
+                  { ...f, after: false, before: false },
+                  "Allow any test date",
+                ),
+            ]
+          : null;
+  if (!option) return;
+  box.hidden = false;
+  el("tip").textContent = option[1] + " Review before running.";
+  action.textContent = option[0];
+  action.onclick = () => {
+    option[2]();
+    el("review").scrollIntoView({ block: "center" });
+  };
+}

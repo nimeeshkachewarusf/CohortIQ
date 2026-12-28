@@ -602,3 +602,100 @@ label {
   color: var(--green);
   font-size: 12px;
 }
+#review {
+  margin: 16px 0;
+  border-color: #9ccfbe;
+  background: #fafffc;
+}
+#diff > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 13px;
+}
+#diff b {
+  width: 72px;
+}
+#diff span {
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: #eef2f4;
+  color: #48616d;
+  overflow-wrap: anywhere;
+}
+#diff .changed span {
+  background: #d6f5e6;
+  color: #105a46;
+  font-weight: 600;
+}
+#unlimit {
+  margin-top: 14px;
+}
+#historyPanel {
+  width: min(570px, 94vw);
+  max-height: 86vh;
+  border: none;
+  border-radius: 18px;
+  padding: 24px;
+  color: var(--ink);
+  box-shadow: 0 20px 70px #10293438;
+}
+#historyPanel::backdrop {
+  background: #0d283d66;
+  backdrop-filter: blur(3px);
+}
+#historyPanel p {
+  margin: 8px 0;
+}
+#past {
+  margin-block: 14px;
+  overflow-wrap: anywhere;
+}
+#past > div {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+#past strong {
+  font-size: 13px;
+  letter-spacing: 0;
+  color: var(--green);
+  margin: 0 0 6px;
+}
+#past button,
+#forget,
+#unlimit {
+  font-size: 13px;
+  padding: 7px 12px;
+}
+#historyPanel small {
+  display: block;
+  margin-top: 8px;
+}
+#broaden {
+  background: #204e4f;
+  border-radius: 12px;
+  padding: 16px;
+  margin: 14px 0;
+}
+#broaden p {
+  margin: 5px 0;
+}
+#broaden button {
+  background: #b9f5d9;
+}
+@media (max-width: 600px) {
+  #diff b {
+    width: 100%;
+  }
+  #quickRun {
+    width: 100%;
+  }
+  #review {
+    padding: 14px;
+  }
+  #historyPanel {
+    padding: 16px;
+  }
+}

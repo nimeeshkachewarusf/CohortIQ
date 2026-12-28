@@ -46,6 +46,27 @@ class Questions(unittest.TestCase):
             Filters(diagnosis="195967001"),
         )
 
+    def test_remove_window_keeps_temporal_direction(self):
+        for direction in ("before", "after"):
+            base = Filters(
+                lab="4548-4",
+                drug="metformin",
+                age=18,
+                diagnosis="44054006",
+                op="<",
+                value=7,
+                unit="months",
+                window=6,
+                **{direction: True},
+            )
+            result = interpret("Remove the time window", catalog, base)
+            self.assertEqual(
+                result, base.model_copy(update={"window": 0, "unit": "days"})
+            )
+            self.assertEqual(base.window, 6)
+            with self.assertRaises(HTTPException):
+                interpret("Remove time window", catalog, result)
+
     def test_components(self):
         for q, f in [
             ("How many were prescribed metformin?", Filters(drug="metformin")),

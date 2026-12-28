@@ -44,3 +44,7 @@ Local single-process demo for trusted synthetic data. By default, each query is 
 
 ## AI log draft
 Codex assisted with profiling, SQL, UI, model integration and tests. A first tokenizer version lacked the padding API, so the working version was pinned. A first search returned unrelated suggestions alongside literal hits, so literal matches now take priority. The public source matched all four published file totals. Recheck the organizer archive before submission and add your own review notes.
+
+
+## Reviewing follow-ups
+The review panel compares each draft to the active form. “Remove the time window” drops the duration while retaining the before or after condition. Withheld results can offer a broader draft based only on the active criteria. Review it before running. History holds up to 20 drafts and executions in browser memory, including question text. Restoring a draft does not rerun it. Clearing this list or reloading the tab does not reset server disclosure checks.

@@ -76,6 +76,15 @@ def parse(question, catalog, model, previous=None, search=None):
         .split()
     )
     s = s.replace("what if we use ", "what about ").replace("what if ", "what about ")
+    if re.fullmatch(
+        r"(?:please )?(?:remove|clear|drop) (?:the )?(?:time window|time limit|window)",
+        s,
+    ):
+        if not previous or not previous.window:
+            fail(
+                "There is no time limit to remove. Review a time-limited question first."
+            )
+        return previous.model_copy(update={"window": 0, "unit": "days"})
     follow = re.match(
         r"^(?:what about|how about|and what about|same cohort(?: but)?|same but|change (?:it|the threshold) to|instead use) ",
         s,

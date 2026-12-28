@@ -88,7 +88,25 @@
       <section id="research" hidden>
         <div class="row heading">
           <h1>Cohort builder</h1>
-          <button id="new">＋ Start new query</button>
+          <div class="row">
+            <button id="historyOpen">History (0)</button
+            ><button id="new">＋ Start new query</button>
+          </div>
+          <dialog id="historyPanel" aria-labelledby="historyTitle">
+            <div class="row">
+              <h2 id="historyTitle">Query history</h2>
+              <button id="closeHistory">Close</button>
+            </div>
+            <p>
+              Last 20 drafts and runs in this tab. Restore filters to review
+              them again.
+            </p>
+            <div id="past"></div>
+            <button id="forget">Clear history</button>
+            <small
+              >Clearing this list leaves server privacy checks in place.</small
+            >
+          </dialog>
         </div>
         <article class="query">
           <div class="tabs">
@@ -151,6 +169,16 @@
             <small id="mode"></small>
             <div id="results"></div>
           </div>
+        </article>
+        <article id="review" hidden>
+          <div class="row">
+            <h2 id="reviewTitle">Review changes</h2>
+            <button class="primary" id="quickRun" form="filters">
+              Run cohort query →
+            </button>
+          </div>
+          <div id="diff" aria-live="polite"></div>
+          <button id="unlimit" hidden>Remove time window</button>
         </article>
         <div class="grid builder">
           <article>
@@ -223,7 +251,13 @@
             <h2>Eligible patients</h2>
             <div id="total">—</div>
             <p id="status"></p>
+            <div id="broaden" hidden>
+              <b>Broaden this query</b>
+              <p id="tip"></p>
+              <button id="adjust"></button>
+            </div>
             <div id="bars"></div>
+            <button hidden id="refine">Ask a follow-up ↑</button>
             <p id="privacy"></p>
             <p>
               Patient dates shifted · Groups below 10 and flagged comparisons
