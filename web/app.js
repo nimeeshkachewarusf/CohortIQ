@@ -178,11 +178,11 @@ async function run() {
     if (id !== version) return;
     if (r.status === 403) {
       clearResult(
-        "This result or its overlap with prior releases could expose a group below 10. The entire breakdown is hidden.",
+        "This result could reveal a group of fewer than 10 people, either alone or when compared with earlier counts. Even a broader query can be withheld.",
       );
       el("total").textContent = "Withheld";
       el("status").className = "blocked";
-      el("traceText").textContent = "Withheld by the privacy policy. No step counts available.";
+      el("traceText").textContent = "The privacy check covers both this query and earlier results. Withheld does not mean fewer than 10 people matched.";
       logRun("Withheld");
       suggest(f);
       revealResult();

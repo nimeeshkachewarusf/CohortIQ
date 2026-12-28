@@ -13,6 +13,21 @@ catalog = [
 
 
 class Questions(unittest.TestCase):
+    def test_exact_age_requires_clarification(self):
+        for age in ("18 years old", "aged 18 years old"):
+            with self.assertRaises(HTTPException) as error:
+                interpret(f"How many patients {age} had HbA1c above 5.7%?", catalog)
+            self.assertIn("Exact age", error.exception.detail)
+        for age in (
+            "aged 18 or older",
+            "at least 18 years old",
+            "aged 18 years old or older",
+        ):
+            result = interpret(
+                f"How many patients {age} had HbA1c above 5.7%?", catalog
+            )
+            self.assertEqual(result.age, 18)
+
     def test_age_at_lab(self):
         self.assertEqual(
             interpret("How many adults with diabetes had HbA1c above 1%?", catalog),

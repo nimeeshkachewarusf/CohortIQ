@@ -170,6 +170,13 @@ def parse(question, catalog, model, previous=None, search=None):
     age = take(
         r"\b(?:aged?\s*(?:at least|>=|≥)?\s*|at least )?(\d{1,3})(?: years?(?: old)?)?(?: and older|\+| years old)"
     ) or take(r"\baged?\s*(?:at least|>=|≥)\s*(\d+)\b")
+    if age and age[0].endswith("years old") and not re.search(
+        r"at least|>=|≥", age[0]
+    ):
+        fail(
+            "Exact age is unavailable. If you mean a minimum age, "
+            f"say “aged {age[1]} or older”."
+        )
     adult = take(r"\badults?\b")
     if age or adult:
         if not (f.get("drug") or f.get("lab")):

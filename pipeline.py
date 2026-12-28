@@ -33,6 +33,12 @@ def build(folder, key):
     q("set enable_progress_bar=false")
     q("create table audit(source varchar, record_no bigint, reason varchar)")
     stats = {}
+    # Validate the whole timestamp but use the written date, without UTC conversion.
+    stamp_pattern = (
+        "[0-9]{4}-[0-9]{2}-[0-9]{2}"
+        "([Tt ]([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?"
+        "([Zz]|[+-]((0[0-9]|1[0-3]):?[0-5][0-9]|14:?00))?)?"
+    )
     for t in ["patients", "conditions", "medications", "observations"]:
         db.read_csv(str(Path(folder) / (t + ".csv")), all_varchar=True).create_view(
             "raw", replace=True
@@ -43,7 +49,7 @@ def build(folder, key):
         pk = "id" if patient else "patient"
         fields = "" if patient else ",code,trim(description) as label"
         if lab:
-            fields += """,case when type='text' then value end as category,try_cast(value as double) as val,units,lower(type) as kind,
+            fields += """,case when lower(type)='text' then value end as category,try_cast(value as double) as val,units,lower(type) as kind,
         case when code='4548-4' then '%' when code='10834-0' then 'g/dL'
         when code in ('6768-6','1920-8','1742-6') then 'U/L'
         when code='33914-3' then 'mL/min/{1.73_m2}'
@@ -60,13 +66,14 @@ def build(folder, key):
         )
         if lab:
             rules += """ when kind is null or kind not in ('numeric','text') then 'invalid type'
+        when kind='text' and nullif(trim(category),'') is null then 'missing text value'
         when kind='numeric' and (val is null or not isfinite(val)) then 'invalid number'
         when kind='numeric' and (units is null or (units<>target and not
         ((code='10834-0' and units='g/L') or (target='U/L' and units='[iU]/L')))) then 'unsupported unit'"""
         join = "" if patient else "left join mapping using(ref)"
         q(f"""create or replace temp table checked as select * exclude(original,stamp),
         case when nullif(trim(ref),'') is null then 'missing identifier'
-        when dt is null or not regexp_matches(stamp,'^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}') then 'invalid date'
+        when dt is null or not regexp_full_match(stamp,'{stamp_pattern}') then 'invalid date'
         {rules}
         when row_number() over(partition by original order by dt is null,n)>1 then 'duplicate' end as reason
         from stage {join}""")
