@@ -1,5 +1,7 @@
 from fastapi.staticfiles import StaticFiles
 from pipeline import build, secret
+from resilience import run_checks
+from threading import Lock
 from pathlib import Path
 from fastapi import FastAPI, Body
 from fastapi.responses import FileResponse, JSONResponse
@@ -114,6 +116,13 @@ def create(db, stats, path=None, fingerprint="test", strict=False):
     @app.post("/count")
     def run(f: Filters):
         return evaluate(f)
+
+    lab_lock = Lock()
+
+    @app.post("/resilience")
+    def resilience():
+        with lab_lock:
+            return run_checks(strict)
 
     return app
 

@@ -699,3 +699,97 @@ label {
     padding: 16px;
   }
 }
+#labTabs[hidden] {
+  display: none;
+}
+.labIntro {
+  background: #11393d;
+  color: white;
+}
+.labIntro small {
+  color: #a2efd3;
+  letter-spacing: 1.5px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.labIntro h2 {
+  font-size: 26px;
+  margin: 6px 0;
+}
+.labIntro p {
+  color: #d1e3e2;
+}
+.labIntro .track {
+  margin-top: 16px;
+  background: #315956;
+}
+#labProgress {
+  width: 0;
+  background: #aef3cc;
+  transition: width 0.35s;
+}
+.labControls {
+  margin: 18px 0;
+}
+#labRows details + details {
+  border-top: 1px solid var(--line);
+}
+#labRows summary {
+  display: grid;
+  grid-template-columns: 16px 1fr 125px 80px;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 0;
+  cursor: pointer;
+}
+#labRows summary:before {
+  content: "+";
+  color: var(--green);
+  font-size: 20px;
+}
+#labRows details[open] summary:before {
+  content: "−";
+}
+#labRows summary span {
+  border-radius: 24px;
+  text-align: center;
+  padding: 4px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.pass {
+  background: #def6eb;
+  color: #066248;
+}
+.fail {
+  background: #ffe2db;
+  color: #952f20;
+}
+#labRows dl {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 8px;
+  padding: 18px;
+  margin: 0 0 15px;
+  background: #f4f7f8;
+  border-radius: 10px;
+  font-size: 14px;
+}
+#labRows dt {
+  font-weight: 600;
+}
+#labRows dd {
+  margin: 0;
+}
+@media (max-width: 650px) {
+  #labRows summary {
+    grid-template-columns: 14px 1fr 65px;
+    font-size: 14px;
+  }
+  #labRows summary small {
+    display: none;
+  }
+  #labRows dl {
+    grid-template-columns: 1fr;
+  }
+}

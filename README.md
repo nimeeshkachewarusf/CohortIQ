@@ -48,3 +48,8 @@ Codex assisted with profiling, SQL, UI, model integration and tests. A first tok
 
 ## Reviewing follow-ups
 The review panel compares each draft to the active form. “Remove the time window” drops the duration while retaining the before or after condition. Withheld results can offer a broader draft based only on the active criteria. Review it before running. History holds up to 20 drafts and executions in browser memory, including question text. Restoring a draft does not rerun it. Clearing this list or reloading the tab does not reset server disclosure checks.
+
+## Resilience Lab
+Open **Resilience Lab** and choose **Run all checks**. Expand any result to compare the injected condition, expected outcome and observed behavior. Filter by category or failed checks. **Export report** downloads all checks from the latest run as JSON.
+
+Each POST to `/resilience` creates temporary synthetic CSVs based on the Coherent schema, an ephemeral key, a fresh DuckDB connection and a separate guard using the active policy. No uploads, live database access or shared release history are needed. The lab tests seven malformed or duplicate records, row reconciliation, same-day timing, the exact threshold, the age boundary and three disclosure decisions. It checks the production pipeline and guard against controlled examples. It does not certify the full dataset or guarantee privacy. Run `python -m unittest -v test_resilience` to verify isolation, strict policy and detection of a deliberately missing audit entry.

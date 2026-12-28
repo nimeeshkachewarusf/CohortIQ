@@ -41,6 +41,11 @@
             <path d="M12 2l9 4v5q-1 8-9 11Q4 19 3 11V6z M8 12l3 3 5-6" /></svg
           >Privacy</a
         >
+        <a href="#resilience"
+          ><svg viewBox="0 0 24 24">
+            <path d="M4 4h16v16H4z M7 12h2l2-5 3 10 2-5h1" /></svg
+          >Resilience Lab</a
+        >
       </nav>
       <footer>
         <b>Local workspace</b><br />MITRE Coherent<br />Synthetic clinical data
@@ -344,6 +349,49 @@
           differential privacy guarantee.
         </article>
       </section>
+      <section id="resilience" hidden>
+        <div class="heading row">
+          <h1>Resilience Lab</h1>
+          <button class="primary" id="testAll">Run all checks →</button>
+        </div>
+        <article class="labIntro">
+          <small>ISOLATED TEST RUN</small>
+          <h2 id="labSummary" role="status">Ready to test</h2>
+          <p id="labMeta">
+            Run the clinical pipeline on temporary synthetic files. Your dataset
+            and research privacy history stay unchanged.
+          </p>
+          <div class="track"><div id="labProgress" class="bar"></div></div>
+        </article>
+        <div class="row labControls">
+          <div class="tabs" id="labTabs">
+            <button aria-pressed="true">All</button
+            ><button aria-pressed="false">Validation</button
+            ><button aria-pressed="false">Study logic</button
+            ><button aria-pressed="false">Privacy</button
+            ><button aria-pressed="false">Failed</button>
+          </div>
+          <button disabled id="labExport">Export report ↓</button>
+        </div>
+        <article id="labRows">
+          <h2>What gets tested</h2>
+          <h3>Validation</h3>
+          <p>
+            Inject malformed observations and check every rejection against the
+            audit log.
+          </p>
+          <h3>Study logic</h3>
+          <p>
+            Test the date, age and HbA1c boundaries with matched control groups.
+          </p>
+          <h3>Privacy</h3>
+          <p>
+            Try a minimum-size group, a small group and a near-identical query
+            using a separate privacy history.
+          </p>
+        </article>
+      </section>
     </main>
+    <script src="/web/lab.js"></script>
   </body>
 </html>
