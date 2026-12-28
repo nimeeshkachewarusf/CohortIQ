@@ -31,7 +31,7 @@ class Checks(unittest.TestCase):
                     header + "\n" + "\n".join(rows) + "\n"
                 )
 
-            ids = ["private" + str(i) for i in range(12)]
+            ids = ["private" + str(i) for i in range(22)]
             write("patients", "Id,BIRTHDATE", [p + ",2000-03-01" for p in ids])
             write(
                 "conditions",
@@ -59,11 +59,28 @@ class Checks(unittest.TestCase):
             for reason in ["invalid date", "unsupported unit", "duplicate"]:
                 self.assertEqual(stats["observations"][reason], 1)
             self.assertEqual(stats["conditions"]["unknown patient"], 1)
+            for table, column, original in [
+                ("patients", "birth", "2000-03-01"),
+                ("conditions", "dt", "2021-01-01"),
+                ("medications", "dt", "2018-03-01"),
+                ("observations", "dt", "2018-03-02"),
+            ]:
+                source = (
+                    "patients"
+                    if table == "patients"
+                    else table + " join patients using(pid)"
+                )
+                predicate = "and reading=6" if table == "observations" else ""
+                matches = db.execute(
+                    f"select count(*) from {source} where displacement>0 and {column}-displacement=?::date {predicate}",
+                    [original],
+                ).fetchone()[0]
+                self.assertEqual(matches, 10 if table == "observations" else 22)
             client = TestClient(create(db, stats))
             f = dict(
                 drug="metformin", age=18, lab="4548-4", after=True, diagnosis="44054006"
             )
-            self.assertEqual(client.post("/count", json=f).json(), [12, 12, 12, 12, 10])
+            self.assertEqual(client.post("/count", json=f).json(), [22, 22, 22, 22, 10])
             self.assertEqual(
                 client.post("/count", json=dict(f, value=6)).status_code, 403
             )

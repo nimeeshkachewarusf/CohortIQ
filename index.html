@@ -14,9 +14,26 @@
 #mode{display:block;margin:6px 0}
 :disabled{opacity:.55;cursor:default}
 h1{margin:20px 0}
+
+#question{flex:1}#ask{background:#e2f0eb;border-radius:14px;padding:18px;margin-bottom:20px}
+#ask label{margin-top:0}#ask button{background:#103d3b;color:white}
+#tools{margin-bottom:18px}#tools button,#output button{font-size:13px;margin:4px 0}
+#output button{background:#dff5ec;color:#153d39}
+button:disabled{cursor:default;opacity:.45}
+#timing{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}
+#timing select{padding:10px 4px}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+#pair div,#sweep div{padding:12px;background:#eef6f3;border-radius:8px;overflow-wrap:anywhere}
+#sweep{display:flex;flex-wrap:wrap;gap:8px}
+#sweep div{flex:1;min-width:105px}
+#pair b,#sweep b{display:block;font-size:20px}
+@media(max-width:600px){#question{flex-basis:100%}#timing,#pair{grid-template-columns:1fr}}
 </style>
 <nav><strong>Cohort<i>IQ</i></strong><small>● &nbsp; Synthetic data &nbsp; / &nbsp; Aggregate access</small></nav>
 <main><div class="row"><h1>Research workspace</h1><button id="new">＋ Start new query</button></div>
+<form id="ask"><label for="question">Ask a research question · English templates</label>
+<div class="row"><input id="question" required maxlength="300" value="How many adults with diabetes had HbA1c above 5.7% after starting metformin?"><button>Review filters →</button></div>
+<small id="answer" role="status">Try “within 90 days after starting metformin”. Review the draft before running.</small></form>
 <div class="row" style="margin-bottom:10px"><select id="scope" aria-label="Search behavior"><option value="fresh">Search independently</option><option value="add">Build on current cohort</option></select><small id="hint"></small></div>
 <form id="lookup" class="row"><input aria-label="Search clinical concepts" id="search" placeholder="Search for a diagnosis, medication or lab code…" required><button>Search</button></form>
 <small id="mode"></small><div id="results"></div>
@@ -27,35 +44,50 @@ h1{margin:20px 0}
 <div class="row"><label for="age">Minimum age at first prescription</label><input id="age" type="number" min="0" max="120"></div>
 <label for="lab">Lab measurement</label><select id="lab"></select>
 <label for="value">Threshold in selected unit</label><div class="row"><select aria-label="Comparison" id="op"><option>&gt;</option><option>&gt;=</option><option>&lt;</option><option>&lt;=</option></select><input id="value" type="number" step="any" required></div>
-<label><input type="checkbox" id="after"> Only tests on later days than the first prescription</label>
+<label for="when">Test timing relative to first prescription</label>
+<div id="timing"><select id="when"><option value="">Any time</option><option value="after">Strictly after</option><option value="before">Strictly before</option></select>
+<input type="number" id="window" min="1" max="36500" placeholder="No limit" aria-label="Window length">
+<select id="unit" aria-label="Window unit"><option>days</option><option>months</option></select></div>
+<label for="readings">Minimum distinct days with qualifying results</label><input id="readings" type="number" min="1" max="1000" required value="1">
 <button class="primary">Run cohort query &nbsp; →</button></form></article>
-<article id="output" aria-live="polite"><small>QUERY PREVIEW</small><div id="preview"></div><h2>Eligible patients</h2><div id="total">—</div><p id="status"></p><div id="bars"></div><p>Privacy rule · Counts below 10 are withheld.</p></article></section>
+<article id="output" aria-live="polite"><small>QUERY PREVIEW</small><div id="preview"></div><h2>Eligible patients</h2><div id="total">—</div><p id="status"></p><div id="bars"></div><p id="privacy"></p><p>Patient dates shifted · Groups below 10 and unsafe overlaps withheld across this server session.</p>
+<button id="receipt" disabled>Export JSON receipt ↓</button> <button id="pin" disabled>Pin as cohort A</button><p id="stamp"></p></article></section>
+<article id="tools"><div class="row"><b>Compare cohorts</b><button id="unpin">Remove A</button></div>
+<small>Pin a result as A, then run a second query for B. Counts may overlap.</small>
+<div id="pair"></div><hr style="border:0;border-top:1px solid #dce4e0;margin:22px 0">
+<div class="row"><b>Definition sensitivity</b><button id="probe" disabled>Test thresholds</button></div>
+<label for="levels">Alternative thresholds in the same unit, separated by commas (up to five)</label>
+<input id="levels" placeholder="Example · 5, 5.5, 6, 6.5, 7"><p id="notice"></p><div id="sweep"></div></article>
 <details><summary>Data quality & processing</summary><div id="quality"></div><p>Unit changes are included in accepted rows. Unsupported measurements are excluded from analysis.</p></details></main>
 <script>
 const el=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-US')
 let version=0,lookupVersion=0
-function clearResult(msg='Run again to update the results.'){version++;el('status').className='';el('total').textContent='—';el('status').textContent=msg;el('bars').replaceChildren()}
+function clearResult(msg='Run again to update the results.'){version++;show(null);el('status').className='';el('total').textContent='—';el('status').textContent=msg;el('bars').replaceChildren()}
 
 function dismiss(){lookupVersion++;el('results').replaceChildren()}
 function empty(){
  for(const k of ['diagnosis','drug','lab','value'])el(k).value=''
- el('age').value=0;el('after').checked=false;el('op').value='>'
+ el('age').value=0;el('when').value='';el('window').value='';el('readings').value=1;el('unit').value='days';el('op').value='>'
 }
 function update(event){
  const drug=el('drug').value,lab=el('lab').value,dx=el('diagnosis').value
  if(event?.target===el('lab')||!lab)el('value').value=''
  el('age').disabled=!drug
  if(!drug)el('age').value=0
- el('after').disabled=!drug||!lab
- if(!drug||!lab)el('after').checked=false
+ el('when').disabled=!drug||!lab
+ if(!drug||!lab)el('when').value=''
+ el('unit').disabled=el('window').disabled=!el('when').value
+ if(!el('when').value)el('window').value=''
+ el('readings').disabled=!lab
+ if(!lab||event?.target===el('lab'))el('readings').value=1
  el('op').disabled=el('value').disabled=!lab
- let age=Number(el('age').value),after=el('after').checked
+ let age=Number(el('age').value),when=el('when').value
  const label=k=>el(k).selectedOptions[0]?.text.split(' · ')[0]
  const units=el('lab').selectedOptions[0]?.text.split(' · ')[1]||''
  const chips=el('chips');chips.replaceChildren()
  function chip(k,text){
   let b=document.createElement('button');b.textContent=text+'  ×';b.setAttribute('aria-label','Remove '+text)
-  b.onclick=()=>{if(k==='after')el(k).checked=false;else el(k).value=k==='age'?0:'';update()}
+  b.onclick=()=>{el(k).value=k==='age'?0:'';update()}
   chips.append(b)
  }
  let sentence='Count all patients'
@@ -64,10 +96,14 @@ function update(event){
  if(age){sentence+=' and were at least '+age+' years old at their first prescription';chip('age','Age ≥ '+age)}
  if(lab){
   const test=label('lab')+' '+el('op').value+' '+(el('value').value||'[enter threshold]')+' '+units
-  sentence+=(drug?' and had':' who had')+' at least one result of '+test
+  sentence+=(drug?' and had':' who had')+ ' '+test+' on at least '+el('readings').value+' distinct day(s)'
   chip('lab',test)
  }
- if(after){sentence+=' on a later day than the first prescription';chip('after','Later days only')}
+ if(when){
+ const limit=el('window').value
+ const timing=(limit?'within '+limit+' '+el('unit').value+' ':'')+'strictly '+when
+ sentence+=' '+timing+' the first prescription';chip('when',timing)
+ }
  el('active').textContent='Active filters ('+chips.childElementCount+')'
  el('preview').textContent=sentence+'.'
  clearResult(lab&&!el('value').value?'Enter a lab threshold to run this query.':'Run the query to see the eligible population.')
@@ -84,18 +120,18 @@ el('search').oninput=dismiss
 scopeChanged()
 async function run(){
 clearResult('Calculating…');const id=version
-const f=Object.fromEntries(['diagnosis','drug','lab','op','age','value'].map(k=>[k,el(k).value]));f.after=el('after').checked;f.age=Number(f.age);f.value=Number(f.value)
-try{let r=await fetch('/count',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(f)}),data=await r.json()
-if(id!==version)return;if(r.status===403){
- clearResult('Fewer than 10 patients match all active filters. To protect privacy, the count and breakdown are hidden. Remove a filter or start a new query to study a broader group.')
- el('total').textContent='Withheld';el('status').className='blocked';return
+const f=Object.fromEntries(['diagnosis','drug','lab','op','age','value'].map(k=>[k,el(k).value]));f.after=el('when').value==='after';f.before=el('when').value==='before';f.window=Number(el('window').value);f.unit=el('unit').value;f.readings=Number(el('readings').value);f.age=Number(f.age);f.value=Number(f.value)
+try{let r=await fetch('/research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(f)}),data=await r.json()
+privacy();if(id!==version)return;if(r.status===403){
+ clearResult('This result or its overlap with prior releases could expose a group below 10. The entire breakdown is hidden.')
+ el('total').textContent='Withheld';el('status').className='blocked';compare();return
 }
 if(!r.ok)return clearResult(data.detail)
-el('total').textContent=fmt(data.at(-1));el('status').textContent='Distinct patients at each step'
+show(data);data=data.counts;el('total').textContent=fmt(data.at(-1));el('status').textContent='Distinct patients at each step'
 let names=['All patients',f.diagnosis&&'Diagnosis',f.drug&&'Medication',f.age&&'Age at first prescription',f.lab&&(f.after?'Later qualifying lab':'Qualifying lab')].filter(Boolean)
 data.forEach((n,i)=>{el('bars').insertAdjacentHTML('beforeend','<div class="row">'+names[i]+'<b>'+fmt(n)+'</b></div><div class="track"><div class="bar" style="width:'+100*n/data[0]+'%"></div></div>')})
 }catch{if(id===version)clearResult('Unable to load results.')}}
-function preset(){dismiss();el('search').value='';for(let [k,v] of Object.entries({drug:'metformin',lab:'4548-4',diagnosis:'44054006',op:'>',value:5.7,age:18}))el(k).value=v;el('after').checked=true;update();if(['drug','lab','diagnosis'].some(k=>!el(k).value))return clearResult('Preset unavailable on this dataset.');run()}
+function preset(){dismiss();el('search').value='';for(let [k,v] of Object.entries({drug:'metformin',lab:'4548-4',diagnosis:'44054006',op:'>',value:5.7,age:18}))el(k).value=v;el('when').value='after';el('window').value='';el('readings').value=1;update();if(['drug','lab','diagnosis'].some(k=>!el(k).value))return clearResult('Preset unavailable on this dataset.');run()}
 el('filters').onsubmit=e=>{e.preventDefault();run()};el('reset').onclick=preset
 
 el('lookup').onsubmit=async e=>{
@@ -125,5 +161,66 @@ el('lookup').onsubmit=async e=>{
 fetch('/info').then(r=>r.json()).then(d=>{el('mode').textContent=d.semantic?'Local MiniLM + keyword search':'Keyword and alias search'
 for(let k of ['drug','lab','diagnosis'])el(k).add(new Option('Any',''))
 for(let [k,v,label,code] of d.catalog)el(k).add(new Option(label+' · '+code,v))
-for(let [t,s] of Object.entries(d.stats)){let box=document.createElement('div');box.textContent='\n'+t.toUpperCase()+'\n'+Object.entries(s).map(([k,v])=>k+'  '+fmt(v)).join('\n');el('quality').append(box)}preset()})
+for(let [t,s] of Object.entries(d.stats)){let box=document.createElement('div');box.textContent='\n'+t.toUpperCase()+'\n'+Object.entries(s).map(([k,v])=>k+'  '+fmt(v)).join('\n');el('quality').append(box)}empty();update();privacy()})
+
+let receipt=null,pin=null
+function compare(){
+ el('pair').replaceChildren()
+ if(!pin)return
+ for(const [name,item] of [['A',pin],['B',receipt]]){
+  const card=document.createElement('div'),n=document.createElement('b')
+  n.textContent=name+' · '+(item?fmt(item.counts.at(-1)):(el('total').textContent==='Withheld'?'Withheld':'Awaiting query'))
+  card.append(n,item?.description||'');el('pair').append(card)
+ }
+}
+function show(item){
+ receipt=item
+ if(item)item.description=el('preview').textContent
+ el('pin').disabled=el('receipt').disabled=!item
+ el('probe').disabled=!item?.filters.lab
+ el('stamp').textContent=item?'Receipt '+item.id.slice(0,10)+' · Dataset '+item.dataset.slice(0,10):''
+ el('sweep').replaceChildren();el('notice').textContent='';compare()
+}
+async function privacy(){
+ const d=await(await fetch('/privacy')).json()
+ el('privacy').textContent=d.released+' released · '+d.blocked+' withheld this session'
+}
+el('receipt').onclick=()=>{
+ const link=document.createElement('a')
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:'application/json'}))
+ link.download='cohort-'+receipt.id.slice(0,10)+'.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+el('pin').onclick=()=>{pin=receipt;compare();el('tools').scrollIntoView({block:'nearest'})}
+el('unpin').onclick=()=>{pin=null;compare()}
+el('ask').onsubmit=async e=>{
+ e.preventDefault()
+ const a=el('answer')
+ try{
+ const r=await fetch('/interpret',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:el('question').value})})
+ const f=await r.json()
+ if(!r.ok){a.textContent=f.detail+' Current filters unchanged.';return}
+ empty();dismiss()
+ for(let k of ['drug','diagnosis','lab','op','value','age','unit','readings','window'])el(k).value=f[k]|| (k==='window'?'':0)
+ el('when').value=f.after?'after':f.before?'before':''
+ update();a.textContent='Draft ready. Check the query preview, then run the cohort query.'
+ }catch{a.textContent='Could not interpret this question.'}
+}
+el('probe').onclick=async()=>{
+ const id=version, note=el('notice'),list=el('levels').value.split(',').map(x=>x.trim())
+ if(list.length>5||list.some(x=>!x||!Number.isFinite(Number(x)))){note.textContent='Provide one to five numbers.';return}
+ const base=receipt.filters
+ el('probe').disabled=true;el('sweep').replaceChildren()
+ note.textContent='Checking each definition against prior releases…'
+ try{
+ for(const value of [...new Set([...list.map(Number),base.value])].sort((a,b)=>a-b)){
+ const r=await fetch('/research',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...base,value})})
+ const d=await r.json()
+ if(id!==version)return
+ const card=document.createElement('div'),n=document.createElement('b')
+ n.textContent=r.ok?fmt(d.counts.at(-1)):r.status===403?'Withheld':'Error'
+ card.append(base.op+' '+value+(value===base.value?' · Base':''),n);el('sweep').append(card)
+ }
+ note.textContent='Distinct patients · Only the threshold changes.'
+ }catch{note.textContent='Could not finish the comparison.'}finally{privacy();if(id===version)el('probe').disabled=false}
+}
 </script></html>

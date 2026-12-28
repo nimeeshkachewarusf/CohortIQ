@@ -105,6 +105,15 @@ def build(folder, key):
             )
         q("drop table stage;drop table checked;drop view raw")
     q("drop table mapping")
+    # Keyed patient tokens give repeatable offsets. Calendar predicates undo the shift internally.
+    q("alter table patients add column displacement integer")
+    q("""update patients set displacement =
+          1 + (hash(pid) % 365)::integer""")
+    q("update patients set birth=birth+displacement")
+    for table in ("conditions", "observations", "medications"):
+        q(
+            f"update {table} set dt=dt+displacement from patients where {table}.pid=patients.pid"
+        )
     db.create_function("ingredient", generic, ["VARCHAR"], "VARCHAR")
     q(
         "create table drugs as select distinct code,label,ingredient(label) as drug from medications"
