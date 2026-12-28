@@ -44,7 +44,9 @@ def encoder(path):
 def create(db, stats, path=None, fingerprint="test"):
     guard = Guard()
     app = FastAPI(docs_url=None, redoc_url=None)
-    app.mount("/web", StaticFiles(directory=Path(__file__).with_name("web")), name="web")
+    app.mount(
+        "/web", StaticFiles(directory=Path(__file__).with_name("web")), name="web"
+    )
     aliases = {
         "4548-4": "HbA1c A1c glycated hemoglobin long term blood sugar",
         "44054006": "type 2 diabetes T2DM",
@@ -95,8 +97,11 @@ def create(db, stats, path=None, fingerprint="test"):
         return dict(released=guard.released, blocked=guard.blocked)
 
     @app.post("/interpret")
-    def parse(question: str = Body(embed=True, max_length=300)):
-        return interpret(question, catalog)
+    def parse(
+        question: str = Body(embed=True, max_length=300),
+        previous: Filters | None = Body(None),
+    ):
+        return interpret(question, catalog, previous, search)
 
     def evaluate(f):
         with db.cursor() as c:

@@ -3,7 +3,8 @@
 from datetime import datetime, timezone
 from threading import Lock
 from typing import Literal
-import hashlib, json, re
+import hashlib, json
+from questions import parse
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 
@@ -117,70 +118,5 @@ def receipt(f, counts, fingerprint):
     return body
 
 
-def interpret(question, catalog):
-    """Parse a limited English grammar, rejecting unmatched words."""
-    s = " ".join(question.lower().strip(" ?.!").split())
-    s = re.sub(r"^how many ", "", s)
-    s = re.sub(r"^(patients|people) who ", r"\1 ", s)
-    # An omitted population means all patients, without an age restriction.
-    if s.startswith(("with ", "had ", "have ")):
-        s = "patients " + s
-    for i, word in enumerate(
-        "one two three four five six seven eight nine ten eleven twelve".split(), 1
-    ):
-        s = s.replace("within " + word + " ", "within " + str(i) + " ")
-    s = s.replace(" of starting ", " after starting ")
-    m = re.fullmatch(
-        r"(adults|patients|people)(?: with (.+?))? (?:had|have) (?:an? )?(.+?) (above|below|at least|at most|>=|<=|>|<) (-?\d+(?:\.\d+)?)(%)?(?: within (\d+) (days?|months?))?(?: (after|before) (?:starting |first )?(.+))?",
-        s,
-    )
-    if not m:
-        raise HTTPException(400, "Try “How many patients with diabetes had HbA1c above 5.7%?”")
-    who, dx, lab, op, value, pct, n, unit, relation, drug = m.groups()
-
-    def match(kind, name):
-        if not name:
-            return ""
-        alias = {
-            "hba1c": "4548-4",
-            "a1c": "4548-4",
-            "type 2 diabetes": "44054006",
-            "diabetes": "44054006",
-        }
-        term = alias.get(name, name)
-        found = {
-            v
-            for k, v, label, code in catalog
-            if k == kind and term in (code, v, label.split(" · ")[0].lower())
-        }
-        if len(found) != 1:
-            raise HTTPException(
-                400, "Unknown or ambiguous term. Use a catalog code or exact name."
-            )
-        return found.pop()
-
-    code = match("lab", lab)
-    if (
-        (
-            pct
-            and not any(
-                k == "lab" and v == code and label.endswith(" · %")
-                for k, v, label, _ in catalog
-            )
-        )
-        or (who == "adults" and not drug)
-        or (n and (not relation or not 1 <= int(n) <= 36500))
-    ):
-        raise HTTPException(400, "Check the lab unit, medication anchor and window.")
-    return Filters(
-        diagnosis=match("diagnosis", dx),
-        drug=match("drug", drug),
-        lab=code,
-        age=18 if who == "adults" else 0,
-        value=float(value),
-        op={"above": ">", "below": "<", "at least": ">=", "at most": "<="}.get(op, op),
-        after=relation == "after",
-        before=relation == "before",
-        window=int(n or 0),
-        unit="months" if unit and unit.startswith("month") else "days",
-    )
+def interpret(question, catalog, previous=None, search=None):
+    return parse(question, catalog, Filters, previous, search)

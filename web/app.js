@@ -25,6 +25,7 @@ function empty() {
   el("op").value = ">";
 }
 function update(event) {
+  el("filters").querySelector(".primary").disabled = false;
   const drug = el("drug").value,
     lab = el("lab").value,
     dx = el("diagnosis").value;
@@ -127,9 +128,7 @@ function scopeChanged() {
 el("scope").onchange = scopeChanged;
 el("search").oninput = dismiss;
 scopeChanged();
-async function run() {
-  clearResult("Calculating…");
-  const id = version;
+function currentFilters() {
   const f = Object.fromEntries(
     ["diagnosis", "drug", "lab", "op", "age", "value"].map((k) => [
       k,
@@ -143,6 +142,12 @@ async function run() {
   f.readings = Number(el("readings").value);
   f.age = Number(f.age);
   f.value = Number(f.value);
+  return f;
+}
+async function run() {
+  clearResult("Calculating…");
+  const id = version;
+  const f = currentFilters();
   try {
     let r = await fetch("/research", {
         method: "POST",
@@ -341,9 +346,22 @@ el("unpin").onclick = () => {
   pin = null;
   compare();
 };
+el("question").oninput = () => {
+  el("answer").textContent =
+    "Review to update the filters. Start with “What about…” to refine them.";
+  el("filters").querySelector(".primary").disabled = true;
+  clearResult("Question edited. Review filters before running.");
+};
+document.querySelectorAll("#examples button").forEach((button) => {
+  button.onclick = () => {
+    el("question").value = button.dataset.question;
+    el("ask").requestSubmit();
+  };
+});
 el("ask").onsubmit = async (e) => {
   e.preventDefault();
   const a = el("answer");
+  el("filters").querySelector(".primary").disabled = true;
   clearResult("Reviewing the question…");
   const request = version;
   a.textContent = "Checking the question…";
@@ -351,12 +369,17 @@ el("ask").onsubmit = async (e) => {
     const r = await fetch("/interpret", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: el("question").value }),
+      body: JSON.stringify({
+        question: el("question").value,
+        previous: el("filters").checkValidity() ? currentFilters() : null,
+      }),
     });
     const f = await r.json();
     if (request !== version) return;
     if (!r.ok) {
-      clearResult("No query ran. Edit the question or check the manual filters.");
+      clearResult(
+        "No query ran. Edit the question or check the manual filters.",
+      );
       a.textContent = f.detail + " Current filters unchanged.";
       return;
     }
@@ -373,7 +396,8 @@ el("ask").onsubmit = async (e) => {
       "readings",
       "window",
     ])
-      el(k).value = f[k] || (k === "window" ? "" : 0);
+      el(k).value =
+        (k === "window" && !f[k]) || (k === "value" && !f.lab) ? "" : f[k];
     el("when").value = f.after ? "after" : f.before ? "before" : "";
     update();
     a.textContent =

@@ -96,9 +96,7 @@
             ><button id="catalog" aria-pressed="false">Find a concept</button>
           </div>
           <form id="ask">
-            <label for="question"
-              >Ask a research question · English templates</label
-            >
+            <label for="question">Ask a question about your cohort</label>
             <div class="row">
               <input
                 id="question"
@@ -108,9 +106,32 @@
               /><button>Review filters →</button>
             </div>
             <small id="answer" role="status"
-              >Try “within 90 days after starting metformin”. Review the draft
-              before running.</small
+              >Start a new question or say “What about above 7%?” to refine the
+              current filters.</small
             >
+            <div id="examples">
+              <button
+                type="button"
+                data-question="How many patients have diabetes?"
+              >
+                Diagnosis only
+              </button>
+              <button
+                type="button"
+                data-question="How many diabetic patients were prescribed metformin?"
+              >
+                Medication
+              </button>
+              <button
+                type="button"
+                data-question="How many adults with diabetes had HbA1c above 5.7% within six months of starting metformin?"
+              >
+                Six-month window
+              </button>
+              <button type="button" data-question="What about above 7%?">
+                Follow up · above 7%
+              </button>
+            </div>
           </form>
           <div id="find" hidden>
             <div class="row" style="margin-bottom: 10px">
